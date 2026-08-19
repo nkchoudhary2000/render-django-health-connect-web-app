@@ -1,0 +1,209 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Neon Cloud Sync Hub | HealthConnect Studio{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto space-y-8" x-data="{
+  searchQuery: '',
+  selectedTables: [],
+  selectAll: false,
+  toggleSelectAll() {
+    this.selectAll = !this.selectAll;
+    if (this.selectAll) {
+      this.selectedTables = Array.from(document.querySelectorAll('.table-checkbox')).map(el => el.value);
+    } else {
+      this.selectedTables = [];
+    }
+  }
+}">
+  
+  <!-- Header Banner -->
+  <div class="glass-panel p-6 sm:p-8 rounded-3xl border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-6">
+    <div class="space-y-2">
+      <div class="flex items-center gap-2">
+        <span class="px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-teal-500/10 text-teal-400 border border-teal-500/20">
+          Cloud Replication
+        </span>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-white font-heading">
+          Neon PostgreSQL Sync Hub
+        </h1>
+      </div>
+      <p class="text-slate-400 text-sm max-w-2xl">
+        All Health Connect tables are stored with zero latency in your local studio database. Sync all tables or select specific vital telemetry tables to replicate to your Neon Serverless cloud instance.
+      </p>
+    </div>
+
+    <!-- Quick Stats -->
+    <div class="flex items-center gap-3">
+      <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 text-center min-w-[110px]">
+        <span class="text-2xl font-black text-white font-heading">{{ total_tables }}</span>
+        <p class="text-[11px] text-slate-400">Total Tables</p>
+      </div>
+      <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 text-center min-w-[110px]">
+        <span class="text-2xl font-black text-emerald-400 font-heading">{{ synced_tables }}</span>
+        <p class="text-[11px] text-slate-400">Synced to Cloud</p>
+      </div>
+      <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 text-center min-w-[110px]">
+        <span class="text-2xl font-black text-teal-400 font-heading">{{ total_rows|default:0 }}</span>
+        <p class="text-[11px] text-slate-400">Total Rows</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real-time Progress Container Placeholder -->
+  <div id="neon-sync-progress-area"></div>
+
+  <!-- Sync Action Bar & Table List -->
+  <div class="glass-panel p-6 sm:p-8 rounded-3xl border border-slate-800 space-y-6">
+    <form hx-post="{% url 'ingestion:sync_selected_neon' %}" 
+          hx-target="#neon-sync-progress-area"
+          hx-swap="innerHTML"
+          class="space-y-6">
+      {% csrf_token %}
+
+      <!-- Top Toolbar -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+        <!-- Search filter -->
+        <div class="relative flex-1 max-w-md">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input type="text" 
+                 x-model="searchQuery"
+                 placeholder="Search tables (e.g. HeartRate, Steps, Sleep)..."
+                 class="w-full pl-10 pr-4 py-2 bg-slate-900 border border-slate-700/80 rounded-xl text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-teal-500 transition">
+        </div>
+
+        <!-- Sync Action Buttons -->
+        <div class="flex items-center gap-3">
+          <button type="submit" 
+                  name="sync_all" 
+                  value="true"
+                  class="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-bold text-xs rounded-xl shadow-lg shadow-emerald-500/20 flex items-center gap-2 transition">
+            <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+            <span>Bulk Sync All ({{ total_tables }}) to Neon</span>
+          </button>
+
+          <button type="submit"
+                  :disabled="selectedTables.length === 0"
+                  class="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl border border-slate-700 flex items-center gap-2 transition">
+            <i data-lucide="check-square" class="w-4 h-4 text-teal-400"></i>
+            <span>Sync Selected (<span x-text="selectedTables.length"></span>)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Selection Header -->
+      <div class="flex items-center justify-between text-xs text-slate-400">
+        <label class="flex items-center gap-2 cursor-pointer select-none">
+          <input type="checkbox" 
+                 @click="toggleSelectAll()" 
+                 :checked="selectAll"
+                 class="rounded bg-slate-900 border-slate-700 text-emerald-500 focus:ring-emerald-500/20">
+          <span class="font-semibold text-slate-300">Select All Tables</span>
+        </label>
+        <span>Showing {{ total_tables }} tables</span>
+      </div>
+
+      <!-- Tables Grid: 1. ACTIVE TABLES (> 0 rows) -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Active Tables With Data
+          </span>
+          <span class="text-slate-400">Select to replicate to Neon PostgreSQL</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {% for tbl in tables %}
+            {% if tbl.row_count > 0 %}
+              <div class="p-4 rounded-2xl bg-slate-900/60 border border-emerald-500/30 hover:border-emerald-500/60 transition flex items-start gap-3"
+                   x-show="searchQuery === '' || '{{ tbl.source_table_name|lower }}'.includes(searchQuery.toLowerCase()) || '{{ tbl.display_title|lower }}'.includes(searchQuery.toLowerCase())">
+                <input type="checkbox" 
+                       name="table_ids" 
+                       value="{{ tbl.id }}"
+                       x-model="selectedTables"
+                       class="table-checkbox mt-1 rounded bg-slate-800 border-slate-700 text-emerald-500 focus:ring-emerald-500/20">
+                
+                <div class="flex-1 min-w-0 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <h4 class="text-xs font-bold text-white truncate" title="{{ tbl.display_title|default:tbl.source_table_name }}">
+                      {{ tbl.display_title|default:tbl.source_table_name }}
+                    </h4>
+                    <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">
+                      {{ tbl.row_count }} rows
+                    </span>
+                  </div>
+                  <p class="text-[11px] font-mono text-slate-400 truncate">{{ tbl.source_table_name }}</p>
+
+                  <div class="flex items-center justify-between pt-1">
+                    <span class="text-[10px] uppercase font-bold text-slate-400">
+                      {{ tbl.detected_category }}
+                    </span>
+                    
+                    <div id="neon-badge-{{ tbl.id }}">
+                      {% if tbl.is_synced_to_neon %}
+                        <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400">
+                          <i data-lucide="cloud-check" class="w-3 h-3"></i> Synced ({{ tbl.neon_row_count }})
+                        </span>
+                      {% else %}
+                        <button hx-post="{% url 'ingestion:sync_single_table' tbl.id %}"
+                                hx-target="#neon-badge-{{ tbl.id }}"
+                                hx-swap="outerHTML"
+                                class="px-2 py-0.5 rounded bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 text-[10px] font-medium border border-teal-500/30 transition">
+                          Sync ☁️
+                        </button>
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            {% endif %}
+          {% empty %}
+            <div class="col-span-full py-12 text-center text-slate-400 text-xs">
+              No tables ingested yet. <a href="{% url 'ingestion:upload' %}" class="text-emerald-400 underline">Upload a database</a> to get started.
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Tables Grid: 2. EMPTY TABLES (0 rows) - COLLAPSIBLE -->
+      <div class="pt-4 border-t border-slate-800 space-y-3" x-data="{ showEmpty: false }">
+        <button type="button" 
+                @click="showEmpty = !showEmpty"
+                class="w-full flex items-center justify-between p-3.5 rounded-2xl bg-slate-900/40 border border-slate-800 hover:bg-slate-800/40 text-slate-400 hover:text-slate-200 transition">
+          <div class="flex items-center gap-2">
+            <i data-lucide="folder-archive" class="w-4 h-4 text-slate-500"></i>
+            <span class="text-xs font-bold">Empty Tables (0 Rows)</span>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span class="text-[11px] text-slate-500" x-text="showEmpty ? 'Click to collapse' : 'Click to expand'"></span>
+            <i data-lucide="chevron-down" class="w-4 h-4 transition-transform duration-200" :class="showEmpty ? 'rotate-180' : ''"></i>
+          </div>
+        </button>
+
+        <div x-show="showEmpty" x-cloak class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
+          {% for tbl in tables %}
+            {% if tbl.row_count == 0 %}
+              <div class="p-3 rounded-xl bg-slate-900/30 border border-slate-800/60 opacity-60 hover:opacity-100 transition flex items-start gap-2.5"
+                   x-show="searchQuery === '' || '{{ tbl.source_table_name|lower }}'.includes(searchQuery.toLowerCase())">
+                <input type="checkbox" 
+                       name="table_ids" 
+                       value="{{ tbl.id }}"
+                       x-model="selectedTables"
+                       class="table-checkbox mt-0.5 rounded bg-slate-800 border-slate-700 text-emerald-500">
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-slate-300 truncate">{{ tbl.display_title|default:tbl.source_table_name }}</span>
+                    <span class="text-[9px] text-slate-500 font-mono">0 rows</span>
+                  </div>
+                  <p class="text-[10px] font-mono text-slate-500 truncate">{{ tbl.source_table_name }}</p>
+                </div>
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

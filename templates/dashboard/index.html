@@ -1,0 +1,918 @@
+{% extends 'base.html' %}
+
+{% block title %}Live Health Dashboard | HealthConnect Studio{% endblock %}
+
+{% block content %}
+<div class="space-y-6" x-data="{ 
+  drawerOpen: false, 
+  showClearModal: false, 
+  kpiModalOpen: false,
+  metricSearch: '', 
+  showEmptyMetrics: false 
+}">
+  <!-- Top KPI Header Section -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Health Telemetry Dashboard</h1>
+      <p class="text-xs sm:text-sm text-slate-400 mt-1">Draggable, customizable health analytics powered by Neon PostgreSQL.</p>
+    </div>
+
+    <!-- Action Toolbar -->
+    <div class="flex items-center gap-2.5 flex-wrap">
+      <span id="save-status-indicator" class="text-xs text-emerald-400 font-medium transition-opacity duration-300 opacity-0 flex items-center gap-1.5 mr-1">
+        <i data-lucide="check" class="w-3.5 h-3.5"></i> Layout Saved
+      </span>
+
+      <!-- Configure Top 4 KPI Cards Button -->
+      <button type="button"
+              @click="kpiModalOpen = true"
+              class="flex items-center gap-2 px-3.5 py-2 bg-slate-800/90 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold border border-slate-700 transition shadow-sm">
+        <i data-lucide="sliders" class="w-4 h-4 text-sky-400"></i>
+        <span>Configure Top 4 Panels</span>
+      </button>
+
+      <!-- Customize Metrics / Widget Drawer Button -->
+      <button type="button"
+              @click="drawerOpen = true" 
+              class="flex items-center gap-2 px-3.5 py-2 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 hover:text-emerald-200 rounded-xl text-xs font-bold border border-emerald-500/30 transition shadow-sm">
+        <i data-lucide="sliders-horizontal" class="w-4 h-4 text-emerald-400"></i>
+        <span>Customize Metrics ({{ widgets|length }}/{{ total_tables }})</span>
+      </button>
+
+      <!-- Clean / Clear Dashboard Button -->
+      {% if widgets %}
+        <button type="button"
+                @click="showClearModal = true"
+                title="Clear all widgets from dashboard"
+                class="flex items-center gap-1.5 px-3 py-2 bg-slate-800/80 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 rounded-xl text-xs font-medium border border-slate-700 hover:border-rose-500/30 transition">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <span>Clear Canvas</span>
+        </button>
+      {% endif %}
+
+      <a href="{% url 'ingestion:upload' %}" 
+         class="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-extrabold rounded-xl text-xs transition shadow-lg shadow-emerald-500/20">
+        <i data-lucide="upload" class="w-4 h-4"></i>
+        <span>Ingest .db</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- KPI Summary Cards Section -->
+  {% if kpi_metrics %}
+    <div class="space-y-2">
+      <div class="flex items-center justify-between px-1">
+        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+          <i data-lucide="activity" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span>Key Health Indicators (Top 4 Selected Panels)</span>
+        </div>
+        <button type="button" 
+                @click="kpiModalOpen = true" 
+                class="text-[11px] text-emerald-400 hover:text-emerald-300 flex items-center gap-1 hover:underline">
+          <i data-lucide="edit-3" class="w-3 h-3"></i>
+          <span>Change Top 4 Metrics</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {% for kpi in kpi_metrics %}
+          <div class="glass-panel p-4 rounded-2xl flex items-center justify-between border-l-4 {% if kpi.color == 'rose' %}border-rose-500{% elif kpi.color == 'amber' %}border-amber-500{% elif kpi.color == 'sky' %}border-sky-500{% elif kpi.color == 'purple' %}border-purple-500{% else %}border-emerald-500{% endif %} shadow-sm">
+            <div class="space-y-1 min-w-0 flex-1 pr-2">
+              <p class="text-xs text-slate-400 font-medium truncate">{{ kpi.title }}</p>
+              <h3 class="text-xl font-black text-white font-heading truncate">{{ kpi.value }}</h3>
+              <p class="text-[10px] text-slate-500 font-mono truncate">{{ kpi.subtitle }}</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-slate-800/80 border border-slate-700/60 flex items-center justify-center {% if kpi.color == 'rose' %}text-rose-400{% elif kpi.color == 'amber' %}text-amber-400{% elif kpi.color == 'sky' %}text-sky-400{% elif kpi.color == 'purple' %}text-purple-400{% else %}text-emerald-400{% endif %} shrink-0">
+              <i data-lucide="{{ kpi.icon|default:'activity' }}" class="w-5 h-5"></i>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- GridStack Dynamic Layout Grid -->
+  {% if widgets %}
+    <div class="grid-stack">
+      {% for widget in widgets %}
+        <div class="grid-stack-item" 
+             gs-id="{{ widget.id }}"
+             data-widget-id="{{ widget.id }}"
+             data-chart-type="{{ widget.chart_type }}"
+             gs-x="{{ widget.x }}" 
+             gs-y="{{ widget.y }}" 
+             gs-w="{{ widget.w }}" 
+             gs-h="{{ widget.h }}"
+             gs-min-w="{{ widget.min_w }}"
+             gs-min-h="{{ widget.min_h }}">
+          
+          <div class="grid-stack-item-content flex flex-col justify-between p-4">
+            <!-- Widget Header -->
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-2">
+              <!-- Drag Handle & Title -->
+              <div class="flex items-center gap-2 cursor-grab widget-drag-handle min-w-0 flex-1 pr-2">
+                <i data-lucide="grip-vertical" class="w-4 h-4 text-slate-600 hover:text-slate-400 shrink-0"></i>
+                <div class="min-w-0">
+                  <h4 class="text-sm font-bold text-white tracking-tight widget-title-text truncate">{{ widget.title|default:widget.table_metadata.display_title }}</h4>
+                  <span class="text-[10px] text-slate-500 font-mono block truncate">{{ widget.table_metadata.source_table_name }}</span>
+                </div>
+              </div>
+
+              <!-- Controls: Chart Switcher, Graph Customizer Modal & Toggle -->
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button"
+                        onclick="openWidgetConfigModal({{ widget.id }})"
+                        title="Manipulate Graph, Columns & Date Format"
+                        class="p-1.5 rounded-lg text-slate-400 hover:text-emerald-300 hover:bg-slate-800 transition">
+                  <i data-lucide="settings-2" class="w-4 h-4"></i>
+                </button>
+
+                <select class="widget-chart-select bg-slate-800 border border-slate-700 text-slate-300 text-[11px] rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                        onchange="updateWidgetChartType({{ widget.id }}, this.value)">
+                  <option value="spline_area" {% if widget.chart_type == 'spline_area' %}selected{% endif %}>Spline Area</option>
+                  <option value="line" {% if widget.chart_type == 'line' %}selected{% endif %}>Line</option>
+                  <option value="bar_chart" {% if widget.chart_type == 'bar_chart' %}selected{% endif %}>Bar / Column</option>
+                  <option value="donut_chart" {% if widget.chart_type == 'donut_chart' %}selected{% endif %}>Donut</option>
+                  <option value="kpi_card" {% if widget.chart_type == 'kpi_card' %}selected{% endif %}>KPI Summary</option>
+                  <option value="table_view" {% if widget.chart_type == 'table_view' %}selected{% endif %}>Data Table</option>
+                </select>
+
+                <button type="button"
+                        onclick="toggleWidgetVisibility({{ widget.id }})" 
+                        title="Hide Widget"
+                        class="p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-slate-800 transition">
+                  <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Dynamic Chart / Widget Container -->
+            <div class="flex-1 w-full relative min-h-[140px]" 
+                 data-widget-chart 
+                 data-widget-id="{{ widget.id }}"
+                 data-chart-type="{{ widget.chart_type }}">
+            </div>
+
+            <!-- Widget Footer / Meta -->
+            <div class="flex items-center justify-between text-[10px] text-slate-500 border-t border-slate-800/60 pt-2 mt-1">
+              <span>{{ widget.table_metadata.row_count }} records in database</span>
+              <span>Category: {{ widget.table_metadata.get_detected_category_display }}</span>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <!-- Empty State -->
+    <div class="glass-panel p-10 sm:p-14 rounded-3xl text-center space-y-4 max-w-xl mx-auto my-8 border border-slate-800">
+      <div class="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto">
+        <i data-lucide="layout-grid" class="w-8 h-8"></i>
+      </div>
+      <div class="space-y-1.5">
+        <h3 class="text-xl font-bold text-white">Dashboard Canvas is Clear</h3>
+        <p class="text-xs text-slate-400 max-w-md mx-auto">
+          {% if total_tables > 0 %}
+            You have {{ total_tables }} tables ingested. Select which metrics and charts you want to display on your dashboard canvas.
+          {% else %}
+            Upload a Health Connect SQLite database or load a demo dataset to start generating interactive telemetry cards.
+          {% endif %}
+        </p>
+      </div>
+      <div class="pt-2 flex flex-wrap justify-center gap-3">
+        {% if total_tables > 0 %}
+          <button @click="drawerOpen = true" 
+                  class="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold rounded-xl text-xs transition shadow-lg shadow-emerald-500/20 flex items-center gap-2">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+            <span>Select Metrics to Display</span>
+          </button>
+        {% else %}
+          <form action="{% url 'ingestion:generate_sample' %}" method="POST">
+            {% csrf_token %}
+            <button type="submit" class="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold rounded-xl text-xs transition shadow-lg shadow-emerald-500/20 flex items-center gap-2">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span>Generate Sample Data</span>
+            </button>
+          </form>
+          <a href="{% url 'ingestion:upload' %}" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold rounded-xl text-xs transition border border-slate-700 flex items-center gap-2">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span>Upload .db File</span>
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Clear Canvas Confirmation Modal -->
+  <div x-show="showClearModal" 
+       x-cloak
+       class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div @click.away="showClearModal = false" 
+         class="glass-panel p-6 sm:p-8 rounded-3xl border border-slate-800 bg-slate-900 max-w-md w-full space-y-5 animate-in zoom-in-95 duration-150">
+      <div class="flex items-center gap-3 text-slate-300">
+        <div class="w-10 h-10 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center">
+          <i data-lucide="trash-2" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-lg font-bold text-white">Clear Dashboard Canvas?</h3>
+          <p class="text-xs text-slate-400">This will hide all widgets. Data remains safe in the database.</p>
+        </div>
+      </div>
+
+      <p class="text-xs text-slate-300">
+        You can re-add or re-enable any health metrics at any time using the <strong>Customize Metrics</strong> drawer.
+      </p>
+
+      <div class="flex items-center justify-end gap-3 pt-2">
+        <button type="button" 
+                @click="showClearModal = false"
+                class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition">
+          Cancel
+        </button>
+        <form action="{% url 'dashboard:clear_dashboard' %}" method="POST">
+          {% csrf_token %}
+          <button type="submit"
+                  class="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-rose-600/20 transition flex items-center gap-1.5">
+            <i data-lucide="check" class="w-3.5 h-3.5"></i>
+            <span>Yes, Clear Canvas</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customize Metrics & Widget Selector Drawer -->
+  <div x-show="drawerOpen" 
+       x-cloak
+       class="fixed inset-0 z-50 overflow-hidden" 
+       aria-labelledby="slide-over-title" role="dialog" aria-modal="true">
+    
+    <div class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm transition-opacity" 
+         @click="drawerOpen = false"></div>
+
+    <div class="pointer-events-none fixed inset-y-0 right-0 flex max-w-full pl-10">
+      <div class="pointer-events-auto w-screen max-w-lg bg-slate-900 border-l border-slate-800 p-6 flex flex-col justify-between shadow-2xl">
+        <form action="{% url 'dashboard:customize_metrics' %}" method="POST" class="flex flex-col h-full justify-between space-y-4">
+          {% csrf_token %}
+          
+          <div class="space-y-4 flex-1 overflow-hidden flex flex-col">
+            <!-- Header -->
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                  <i data-lucide="sliders-horizontal" class="w-4 h-4 text-emerald-400"></i>
+                  <span>Customize Dashboard Metrics</span>
+                </h3>
+                <p class="text-xs text-slate-400">Select which tables and metrics appear on your dashboard canvas.</p>
+              </div>
+              <button type="button" @click="drawerOpen = false" class="text-slate-400 hover:text-white p-1 rounded-lg">
+                <i data-lucide="x" class="w-5 h-5"></i>
+              </button>
+            </div>
+
+            <!-- Search Bar -->
+            <div class="relative">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5"></i>
+              <input type="text" 
+                     x-model="metricSearch"
+                     placeholder="Search tables & metrics..." 
+                     class="w-full pl-8 pr-4 py-1.5 bg-slate-800/80 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+            </div>
+
+            <!-- Selection Scroll Area -->
+            <div class="flex-1 overflow-y-auto pr-1 space-y-4">
+              <!-- 1. ACTIVE TABLES WITH DATA (> 0 rows) -->
+              <div class="space-y-2">
+                <div class="flex items-center justify-between text-xs font-bold text-emerald-400 uppercase tracking-wider">
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Active Health Metrics ({{ total_active_tables }})
+                  </span>
+                </div>
+
+                <div class="space-y-2">
+                  {% for tbl in active_tables %}
+                    <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-800/50 border border-slate-700/60 hover:border-emerald-500/50 transition cursor-pointer select-none"
+                           x-show="metricSearch === '' || '{{ tbl.source_table_name|lower }}'.includes(metricSearch.toLowerCase()) || '{{ tbl.display_title|lower }}'.includes(metricSearch.toLowerCase())">
+                      <input type="checkbox" 
+                             name="table_ids" 
+                             value="{{ tbl.id }}"
+                             {% if tbl.id in visible_table_ids %}checked{% endif %}
+                             class="mt-1 rounded bg-slate-900 border-slate-700 text-emerald-500 focus:ring-emerald-500/20">
+                      
+                      <div class="flex-1 min-w-0 space-y-1">
+                        <div class="flex items-center justify-between">
+                          <span class="text-xs font-bold text-white truncate">{{ tbl.display_title|default:tbl.source_table_name }}</span>
+                          <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                            {{ tbl.row_count }} rows
+                          </span>
+                        </div>
+                        <div class="flex items-center justify-between text-[10px] text-slate-400 font-mono">
+                          <span class="truncate">{{ tbl.source_table_name }}</span>
+                          <span class="uppercase text-slate-500">{{ tbl.detected_category }}</span>
+                        </div>
+                      </div>
+                    </label>
+                  {% empty %}
+                    <p class="text-xs text-slate-500 text-center py-4">No active tables found.</p>
+                  {% endfor %}
+                </div>
+              </div>
+
+              <!-- 2. EMPTY TABLES (0 rows) - COLLAPSIBLE -->
+              <div class="pt-2 border-t border-slate-800 space-y-2">
+                <button type="button" 
+                        @click="showEmptyMetrics = !showEmptyMetrics"
+                        class="w-full flex items-center justify-between p-2 rounded-xl bg-slate-900/60 border border-slate-800 hover:bg-slate-800/40 text-slate-400 hover:text-slate-200 transition">
+                  <div class="flex items-center gap-1.5 text-xs font-bold">
+                    <i data-lucide="folder" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span>Empty / Inactive Tables ({{ total_empty_tables }})</span>
+                  </div>
+                  <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-200" :class="showEmptyMetrics ? 'rotate-180' : ''"></i>
+                </button>
+
+                <div x-show="showEmptyMetrics" x-cloak class="space-y-1.5 pt-1">
+                  {% for tbl in empty_tables %}
+                    <label class="flex items-start gap-2.5 p-2 rounded-lg bg-slate-900/40 border border-slate-800/60 opacity-60 hover:opacity-100 transition cursor-pointer select-none"
+                           x-show="metricSearch === '' || '{{ tbl.source_table_name|lower }}'.includes(metricSearch.toLowerCase())">
+                      <input type="checkbox" 
+                             name="table_ids" 
+                             value="{{ tbl.id }}"
+                             {% if tbl.id in visible_table_ids %}checked{% endif %}
+                             class="mt-0.5 rounded bg-slate-900 border-slate-700 text-emerald-500">
+                      <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between">
+                          <span class="text-[11px] font-medium text-slate-300 truncate">{{ tbl.display_title|default:tbl.source_table_name }}</span>
+                          <span class="text-[9px] text-slate-500 font-mono">0 rows</span>
+                        </div>
+                        <p class="text-[10px] text-slate-500 font-mono truncate">{{ tbl.source_table_name }}</p>
+                      </div>
+                    </label>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Drawer Footer Actions -->
+          <div class="pt-3 border-t border-slate-800 flex items-center justify-end gap-3">
+            <button type="button" 
+                    @click="drawerOpen = false" 
+                    class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition">
+              Cancel
+            </button>
+            <button type="submit" 
+                    class="px-5 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-extrabold text-xs rounded-xl shadow-lg shadow-emerald-500/20 transition flex items-center gap-1.5">
+              <i data-lucide="check" class="w-4 h-4"></i>
+              <span>Save & Apply Dashboard</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top 4 KPI Summary Panels Customizer Modal -->
+  <div x-show="kpiModalOpen" 
+       x-cloak
+       class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div @click.away="kpiModalOpen = false" 
+         class="glass-panel p-6 sm:p-8 rounded-3xl border border-sky-500/30 bg-slate-900 max-w-4xl w-full space-y-6 shadow-2xl animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
+      
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-sky-400 flex items-center justify-center">
+            <i data-lucide="sliders" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-white">Configure Top 4 Key Indicator Panels</h3>
+            <p class="text-xs text-slate-400">Choose which table, column, and calculation is shown in each of the 4 headline panels.</p>
+          </div>
+        </div>
+        <button type="button" @click="kpiModalOpen = false" class="text-slate-400 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Top KPI Configuration Form -->
+      <form action="{% url 'dashboard:update_top_kpis' %}" method="POST" class="space-y-6">
+        {% csrf_token %}
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Card Slot 1 -->
+          <div class="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/80 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-700/60 pb-2">
+              <span class="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-[10px] font-mono">1</span>
+                <span>Panel #1 Headline</span>
+              </span>
+              <span class="text-[10px] text-slate-400 uppercase font-mono">Slot 1</span>
+            </div>
+
+            <div class="space-y-2">
+              <div>
+                <label class="text-[11px] font-medium text-slate-300">Select Table</label>
+                <select name="kpi_1_table_id" 
+                        onchange="onKpiTableChange(1, this.value)"
+                        class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:border-sky-500 font-mono">
+                  <option value="">-- Auto-detect Default --</option>
+                  {% for t in active_tables %}
+                    <option value="{{ t.id }}" {% if kpi_metrics.0.table_id == t.id %}selected{% endif %}>
+                      {{ t.display_title|default:t.source_table_name }} ({{ t.row_count }} rows)
+                    </option>
+                  {% empty %}
+                    <option value="" disabled>No tables with records found</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Column</label>
+                  <select name="kpi_1_column_name" 
+                          id="kpi-col-select-1"
+                          class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:border-sky-500 font-mono">
+                    {% if kpi_metrics.0.column_name %}
+                      <option value="{{ kpi_metrics.0.column_name }}" selected>{{ kpi_metrics.0.column_name }}</option>
+                    {% else %}
+                      <option value="">-- Choose Table First --</option>
+                    {% endif %}
+                  </select>
+                </div>
+
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Calculation</label>
+                  <select name="kpi_1_aggregation" 
+                          class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:border-sky-500">
+                    <option value="latest" {% if kpi_metrics.0.aggregation == 'latest' %}selected{% endif %}>Latest Value</option>
+                    <option value="avg" {% if kpi_metrics.0.aggregation == 'avg' %}selected{% endif %}>Average (Avg)</option>
+                    <option value="sum" {% if kpi_metrics.0.aggregation == 'sum' %}selected{% endif %}>Total Sum</option>
+                    <option value="max" {% if kpi_metrics.0.aggregation == 'max' %}selected{% endif %}>Peak / Maximum</option>
+                    <option value="min" {% if kpi_metrics.0.aggregation == 'min' %}selected{% endif %}>Minimum</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Panel Title</label>
+                  <input type="text" name="kpi_1_title" id="kpi-title-input-1" value="{{ kpi_metrics.0.title }}" placeholder="e.g. Heart Rate" class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+                </div>
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Unit / Suffix</label>
+                  <input type="text" name="kpi_1_unit" value="{{ kpi_metrics.0.unit }}" placeholder="e.g. bpm, steps" class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Theme Color</label>
+                  <select name="kpi_1_color" class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+                    <option value="emerald" {% if kpi_metrics.0.color == 'emerald' %}selected{% endif %}>Emerald Green</option>
+                    <option value="rose" {% if kpi_metrics.0.color == 'rose' %}selected{% endif %}>Rose Red</option>
+                    <option value="amber" {% if kpi_metrics.0.color == 'amber' %}selected{% endif %}>Amber Orange</option>
+                    <option value="sky" {% if kpi_metrics.0.color == 'sky' %}selected{% endif %}>Sky Blue</option>
+                    <option value="purple" {% if kpi_metrics.0.color == 'purple' %}selected{% endif %}>Purple</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Icon</label>
+                  <select name="kpi_1_icon" class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+                    <option value="heart" {% if kpi_metrics.0.icon == 'heart' %}selected{% endif %}>Heart</option>
+                    <option value="footsteps" {% if kpi_metrics.0.icon == 'footsteps' %}selected{% endif %}>Footsteps / Walk</option>
+                    <option value="flame" {% if kpi_metrics.0.icon == 'flame' %}selected{% endif %}>Flame / Energy</option>
+                    <option value="pulse" {% if kpi_metrics.0.icon == 'pulse' %}selected{% endif %}>Pulse / BP</option>
+                    <option value="moon" {% if kpi_metrics.0.icon == 'moon' %}selected{% endif %}>Moon / Sleep</option>
+                    <option value="zap" {% if kpi_metrics.0.icon == 'zap' %}selected{% endif %}>Zap / Power</option>
+                    <option value="activity" {% if kpi_metrics.0.icon == 'activity' %}selected{% endif %}>Activity</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card Slot 2 -->
+          <div class="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/80 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-700/60 pb-2">
+              <span class="text-xs font-bold text-sky-400 flex items-center gap-1.5">
+                <span class="w-5 h-5 rounded-full bg-sky-500/20 text-sky-300 flex items-center justify-center text-[10px] font-mono">2</span>
+                <span>Panel #2 Headline</span>
+              </span>
+              <span class="text-[10px] text-slate-400 uppercase font-mono">Slot 2</span>
+            </div>
+
+            <div class="space-y-2">
+              <div>
+                <label class="text-[11px] font-medium text-slate-300">Select Table</label>
+                <select name="kpi_2_table_id" 
+                        onchange="onKpiTableChange(2, this.value)"
+                        class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:border-sky-500 font-mono">
+                  <option value="">-- Auto-detect Default --</option>
+                  {% for t in active_tables %}
+                    <option value="{{ t.id }}" {% if kpi_metrics.1.table_id == t.id %}selected{% endif %}>
+                      {{ t.display_title|default:t.source_table_name }} ({{ t.row_count }} rows)
+                    </option>
+                  {% empty %}
+                    <option value="" disabled>No tables with records found</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Column</label>
+                  <select name="kpi_2_column_name" 
+                          id="kpi-col-select-2"
+                          class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:border-sky-500 font-mono">
+                    {% if kpi_metrics.1.column_name %}
+                      <option value="{{ kpi_metrics.1.column_name }}" selected>{{ kpi_metrics.1.column_name }}</option>
+                    {% else %}
+                      <option value="">-- Choose Table First --</option>
+                    {% endif %}
+                  </select>
+                </div>
+
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Calculation</label>
+                  <select name="kpi_2_aggregation" 
+                          class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:border-sky-500">
+                    <option value="latest" {% if kpi_metrics.1.aggregation == 'latest' %}selected{% endif %}>Latest Value</option>
+                    <option value="avg" {% if kpi_metrics.1.aggregation == 'avg' %}selected{% endif %}>Average (Avg)</option>
+                    <option value="sum" {% if kpi_metrics.1.aggregation == 'sum' %}selected{% endif %}>Total Sum</option>
+                    <option value="max" {% if kpi_metrics.1.aggregation == 'max' %}selected{% endif %}>Peak / Maximum</option>
+                    <option value="min" {% if kpi_metrics.1.aggregation == 'min' %}selected{% endif %}>Minimum</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Panel Title</label>
+                  <input type="text" name="kpi_2_title" id="kpi-title-input-2" value="{{ kpi_metrics.1.title }}" placeholder="e.g. Daily Steps" class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+                </div>
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Unit / Suffix</label>
+                  <input type="text" name="kpi_2_unit" value="{{ kpi_metrics.1.unit }}" placeholder="e.g. steps" class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Theme Color</label>
+                  <select name="kpi_2_color" class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+                    <option value="emerald" {% if kpi_metrics.1.color == 'emerald' %}selected{% endif %}>Emerald Green</option>
+                    <option value="rose" {% if kpi_metrics.1.color == 'rose' %}selected{% endif %}>Rose Red</option>
+                    <option value="amber" {% if kpi_metrics.1.color == 'amber' %}selected{% endif %}>Amber Orange</option>
+                    <option value="sky" {% if kpi_metrics.1.color == 'sky' %}selected{% endif %}>Sky Blue</option>
+                    <option value="purple" {% if kpi_metrics.1.color == 'purple' %}selected{% endif %}>Purple</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Icon</label>
+                  <select name="kpi_2_icon" class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+                    <option value="footsteps" {% if kpi_metrics.1.icon == 'footsteps' %}selected{% endif %}>Footsteps / Walk</option>
+                    <option value="heart" {% if kpi_metrics.1.icon == 'heart' %}selected{% endif %}>Heart</option>
+                    <option value="flame" {% if kpi_metrics.1.icon == 'flame' %}selected{% endif %}>Flame / Energy</option>
+                    <option value="pulse" {% if kpi_metrics.1.icon == 'pulse' %}selected{% endif %}>Pulse / BP</option>
+                    <option value="moon" {% if kpi_metrics.1.icon == 'moon' %}selected{% endif %}>Moon / Sleep</option>
+                    <option value="zap" {% if kpi_metrics.1.icon == 'zap' %}selected{% endif %}>Zap / Power</option>
+                    <option value="activity" {% if kpi_metrics.1.icon == 'activity' %}selected{% endif %}>Activity</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card Slot 3 -->
+          <div class="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/80 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-700/60 pb-2">
+              <span class="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                <span class="w-5 h-5 rounded-full bg-amber-500/20 text-amber-300 flex items-center justify-center text-[10px] font-mono">3</span>
+                <span>Panel #3 Headline</span>
+              </span>
+              <span class="text-[10px] text-slate-400 uppercase font-mono">Slot 3</span>
+            </div>
+
+            <div class="space-y-2">
+              <div>
+                <label class="text-[11px] font-medium text-slate-300">Select Table</label>
+                <select name="kpi_3_table_id" 
+                        onchange="onKpiTableChange(3, this.value)"
+                        class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:border-sky-500 font-mono">
+                  <option value="">-- Auto-detect Default --</option>
+                  {% for t in active_tables %}
+                    <option value="{{ t.id }}" {% if kpi_metrics.2.table_id == t.id %}selected{% endif %}>
+                      {{ t.display_title|default:t.source_table_name }} ({{ t.row_count }} rows)
+                    </option>
+                  {% empty %}
+                    <option value="" disabled>No tables with records found</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Column</label>
+                  <select name="kpi_3_column_name" 
+                          id="kpi-col-select-3"
+                          class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:border-sky-500 font-mono">
+                    {% if kpi_metrics.2.column_name %}
+                      <option value="{{ kpi_metrics.2.column_name }}" selected>{{ kpi_metrics.2.column_name }}</option>
+                    {% else %}
+                      <option value="">-- Choose Table First --</option>
+                    {% endif %}
+                  </select>
+                </div>
+
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Calculation</label>
+                  <select name="kpi_3_aggregation" 
+                          class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:border-sky-500">
+                    <option value="latest" {% if kpi_metrics.2.aggregation == 'latest' %}selected{% endif %}>Latest Value</option>
+                    <option value="avg" {% if kpi_metrics.2.aggregation == 'avg' %}selected{% endif %}>Average (Avg)</option>
+                    <option value="sum" {% if kpi_metrics.2.aggregation == 'sum' %}selected{% endif %}>Total Sum</option>
+                    <option value="max" {% if kpi_metrics.2.aggregation == 'max' %}selected{% endif %}>Peak / Maximum</option>
+                    <option value="min" {% if kpi_metrics.2.aggregation == 'min' %}selected{% endif %}>Minimum</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Panel Title</label>
+                  <input type="text" name="kpi_3_title" id="kpi-title-input-3" value="{{ kpi_metrics.2.title }}" placeholder="e.g. Energy Burned" class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+                </div>
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Unit / Suffix</label>
+                  <input type="text" name="kpi_3_unit" value="{{ kpi_metrics.2.unit }}" placeholder="e.g. kcal" class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Theme Color</label>
+                  <select name="kpi_3_color" class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+                    <option value="amber" {% if kpi_metrics.2.color == 'amber' %}selected{% endif %}>Amber Orange</option>
+                    <option value="emerald" {% if kpi_metrics.2.color == 'emerald' %}selected{% endif %}>Emerald Green</option>
+                    <option value="rose" {% if kpi_metrics.2.color == 'rose' %}selected{% endif %}>Rose Red</option>
+                    <option value="sky" {% if kpi_metrics.2.color == 'sky' %}selected{% endif %}>Sky Blue</option>
+                    <option value="purple" {% if kpi_metrics.2.color == 'purple' %}selected{% endif %}>Purple</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Icon</label>
+                  <select name="kpi_3_icon" class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+                    <option value="flame" {% if kpi_metrics.2.icon == 'flame' %}selected{% endif %}>Flame / Energy</option>
+                    <option value="heart" {% if kpi_metrics.2.icon == 'heart' %}selected{% endif %}>Heart</option>
+                    <option value="footsteps" {% if kpi_metrics.2.icon == 'footsteps' %}selected{% endif %}>Footsteps / Walk</option>
+                    <option value="pulse" {% if kpi_metrics.2.icon == 'pulse' %}selected{% endif %}>Pulse / BP</option>
+                    <option value="moon" {% if kpi_metrics.2.icon == 'moon' %}selected{% endif %}>Moon / Sleep</option>
+                    <option value="zap" {% if kpi_metrics.2.icon == 'zap' %}selected{% endif %}>Zap / Power</option>
+                    <option value="activity" {% if kpi_metrics.2.icon == 'activity' %}selected{% endif %}>Activity</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card Slot 4 -->
+          <div class="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/80 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-700/60 pb-2">
+              <span class="text-xs font-bold text-purple-400 flex items-center gap-1.5">
+                <span class="w-5 h-5 rounded-full bg-purple-500/20 text-purple-300 flex items-center justify-center text-[10px] font-mono">4</span>
+                <span>Panel #4 Headline</span>
+              </span>
+              <span class="text-[10px] text-slate-400 uppercase font-mono">Slot 4</span>
+            </div>
+
+            <div class="space-y-2">
+              <div>
+                <label class="text-[11px] font-medium text-slate-300">Select Table</label>
+                <select name="kpi_4_table_id" 
+                        onchange="onKpiTableChange(4, this.value)"
+                        class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:border-sky-500 font-mono">
+                  <option value="">-- Auto-detect Default --</option>
+                  {% for t in active_tables %}
+                    <option value="{{ t.id }}" {% if kpi_metrics.3.table_id == t.id %}selected{% endif %}>
+                      {{ t.display_title|default:t.source_table_name }} ({{ t.row_count }} rows)
+                    </option>
+                  {% empty %}
+                    <option value="" disabled>No tables with records found</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Column</label>
+                  <select name="kpi_4_column_name" 
+                          id="kpi-col-select-4"
+                          class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:border-sky-500 font-mono">
+                    {% if kpi_metrics.3.column_name %}
+                      <option value="{{ kpi_metrics.3.column_name }}" selected>{{ kpi_metrics.3.column_name }}</option>
+                    {% else %}
+                      <option value="">-- Choose Table First --</option>
+                    {% endif %}
+                  </select>
+                </div>
+
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Calculation</label>
+                  <select name="kpi_4_aggregation" 
+                          class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:border-sky-500">
+                    <option value="latest" {% if kpi_metrics.3.aggregation == 'latest' %}selected{% endif %}>Latest Value</option>
+                    <option value="avg" {% if kpi_metrics.3.aggregation == 'avg' %}selected{% endif %}>Average (Avg)</option>
+                    <option value="sum" {% if kpi_metrics.3.aggregation == 'sum' %}selected{% endif %}>Total Sum</option>
+                    <option value="max" {% if kpi_metrics.3.aggregation == 'max' %}selected{% endif %}>Peak / Maximum</option>
+                    <option value="min" {% if kpi_metrics.3.aggregation == 'min' %}selected{% endif %}>Minimum</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Panel Title</label>
+                  <input type="text" name="kpi_4_title" id="kpi-title-input-4" value="{{ kpi_metrics.3.title }}" placeholder="e.g. Blood Pressure / Sleep" class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+                </div>
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Unit / Suffix</label>
+                  <input type="text" name="kpi_4_unit" value="{{ kpi_metrics.3.unit }}" placeholder="e.g. mmHg, hrs" class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Theme Color</label>
+                  <select name="kpi_4_color" class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+                    <option value="purple" {% if kpi_metrics.3.color == 'purple' %}selected{% endif %}>Purple</option>
+                    <option value="sky" {% if kpi_metrics.3.color == 'sky' %}selected{% endif %}>Sky Blue</option>
+                    <option value="emerald" {% if kpi_metrics.3.color == 'emerald' %}selected{% endif %}>Emerald Green</option>
+                    <option value="rose" {% if kpi_metrics.3.color == 'rose' %}selected{% endif %}>Rose Red</option>
+                    <option value="amber" {% if kpi_metrics.3.color == 'amber' %}selected{% endif %}>Amber Orange</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-[11px] font-medium text-slate-300">Icon</label>
+                  <select name="kpi_4_icon" class="w-full mt-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+                    <option value="pulse" {% if kpi_metrics.3.icon == 'pulse' %}selected{% endif %}>Pulse / BP</option>
+                    <option value="moon" {% if kpi_metrics.3.icon == 'moon' %}selected{% endif %}>Moon / Sleep</option>
+                    <option value="heart" {% if kpi_metrics.3.icon == 'heart' %}selected{% endif %}>Heart</option>
+                    <option value="footsteps" {% if kpi_metrics.3.icon == 'footsteps' %}selected{% endif %}>Footsteps / Walk</option>
+                    <option value="flame" {% if kpi_metrics.3.icon == 'flame' %}selected{% endif %}>Flame / Energy</option>
+                    <option value="zap" {% if kpi_metrics.3.icon == 'zap' %}selected{% endif %}>Zap / Power</option>
+                    <option value="activity" {% if kpi_metrics.3.icon == 'activity' %}selected{% endif %}>Activity</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer Actions -->
+        <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+          <button type="button" 
+                  @click="kpiModalOpen = false" 
+                  class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition">
+            Cancel
+          </button>
+          <button type="submit" 
+                  class="px-6 py-2 bg-gradient-to-r from-sky-500 to-blue-500 hover:from-sky-600 hover:to-blue-600 text-slate-950 font-extrabold text-xs rounded-xl shadow-lg shadow-sky-500/20 transition flex items-center gap-2">
+            <i data-lucide="check" class="w-4 h-4"></i>
+            <span>Save & Apply Top Panels</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Dynamic Modal Container for Graph & Column Customizer -->
+  <div id="modal-container"></div>
+</div>
+
+<script>
+function onKpiTableChange(slotIndex, tableId) {
+  const colSelect = document.getElementById(`kpi-col-select-${slotIndex}`);
+  const titleInput = document.getElementById(`kpi-title-input-${slotIndex}`);
+
+  if (!colSelect) return;
+
+  if (!tableId) {
+    colSelect.innerHTML = '<option value="">-- Auto Default --</option>';
+    if (titleInput) titleInput.value = '';
+    return;
+  }
+
+  colSelect.innerHTML = '<option value="">Loading columns...</option>';
+
+  fetch(`/dashboard/api/table/${tableId}/columns/`)
+    .then(res => res.json())
+    .then(data => {
+      // Auto-update Panel Title with the table display name
+      if (data.display_title && titleInput) {
+        titleInput.value = data.display_title;
+      }
+
+      colSelect.innerHTML = '';
+      if (!data.columns || data.columns.length === 0) {
+        colSelect.innerHTML = '<option value="">No columns found</option>';
+        return;
+      }
+      data.columns.forEach(col => {
+        const opt = document.createElement('option');
+        opt.value = col.name;
+        opt.textContent = `${col.name} (${col.type})`;
+        colSelect.appendChild(opt);
+      });
+    })
+    .catch(err => {
+      colSelect.innerHTML = '<option value="">Error loading columns</option>';
+    });
+}
+
+function openWidgetConfigModal(widgetId) {
+  const container = document.getElementById('modal-container');
+  if (!container) return;
+
+  fetch(`/dashboard/api/widget/${widgetId}/config-modal/`)
+    .then(res => res.text())
+    .then(html => {
+      container.innerHTML = html;
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+    })
+    .catch(err => console.error('Error opening widget config modal:', err));
+}
+
+function toggleWidgetVisibility(widgetId) {
+  const csrfToken = getCookie('csrftoken');
+  fetch(`/dashboard/api/widget/${widgetId}/toggle/`, {
+    method: 'POST',
+    headers: { 'X-CSRFToken': csrfToken }
+  })
+  .then(res => res.json())
+  .then(data => {
+    window.location.reload();
+  });
+}
+
+function updateWidgetChartType(widgetId, chartType) {
+  const csrfToken = getCookie('csrftoken');
+  const formData = new FormData();
+  formData.append('chart_type', chartType);
+
+  fetch(`/dashboard/api/widget/${widgetId}/chart-type/`, {
+    method: 'POST',
+    headers: { 'X-CSRFToken': csrfToken },
+    body: formData
+  })
+  .then(res => res.json())
+  .then(data => {
+    const el = document.querySelector(`[data-widget-id="${widgetId}"][data-widget-chart]`);
+    if (el) {
+      el.setAttribute('data-chart-type', chartType);
+      loadWidgetChart(widgetId, el, chartType);
+    }
+  });
+}
+
+function submitWidgetConfig(event, widgetId) {
+  event.preventDefault();
+  const form = event.target;
+  const formData = new FormData(form);
+  const csrfToken = getCookie('csrftoken');
+
+  fetch(`/dashboard/api/widget/${widgetId}/config/`, {
+    method: 'POST',
+    headers: { 'X-CSRFToken': csrfToken },
+    body: formData
+  })
+  .then(res => res.json())
+  .then(data => {
+    const modal = document.getElementById('widget-config-modal-root');
+    if (modal) modal.remove();
+
+    // Update title in DOM
+    const titleEl = document.querySelector(`[data-widget-id="${widgetId}"] .widget-title-text`);
+    if (titleEl && data.title) {
+      titleEl.textContent = data.title;
+    }
+
+    // Update select dropdown
+    const selectEl = document.querySelector(`[data-widget-id="${widgetId}"] select.widget-chart-select`);
+    if (selectEl) {
+      selectEl.value = data.chart_type;
+    }
+
+    // Reload chart with new columns and formatted timestamps
+    const chartContainer = document.querySelector(`[data-widget-id="${widgetId}"][data-widget-chart]`);
+    if (chartContainer) {
+      chartContainer.setAttribute('data-chart-type', data.chart_type);
+      loadWidgetChart(widgetId, chartContainer, data.chart_type);
+    }
+  })
+  .catch(err => {
+    console.error('Failed to update widget config:', err);
+  });
+}
+</script>
+{% endblock %}

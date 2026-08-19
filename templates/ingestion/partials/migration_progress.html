@@ -1,0 +1,67 @@
+<!-- Real-Time Migration Progress Container -->
+<div id="migration-progress-box" 
+     hx-get="{% url 'ingestion:progress_api' batch.id %}" 
+     hx-trigger="every 800ms" 
+     hx-target="#migration-progress-box" 
+     hx-swap="outerHTML"
+     class="glass-panel p-6 sm:p-8 rounded-3xl border border-emerald-500/40 glow-emerald space-y-6 animate-in fade-in duration-200">
+  
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+        <svg class="animate-spin h-5 w-5" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+        </svg>
+      </div>
+      <div>
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <span>Migrating to Neon PostgreSQL...</span>
+        </h3>
+        <p class="text-xs text-slate-400">{{ batch.filename }} ({{ batch.file_size|filesizeformat }})</p>
+      </div>
+    </div>
+
+    <!-- Live Percentage Badge -->
+    <div class="text-right">
+      <span class="text-2xl font-black text-emerald-400 font-heading">{{ batch.progress_percent }}%</span>
+      <p class="text-[11px] text-slate-400">In Progress</p>
+    </div>
+  </div>
+
+  <!-- Animated Progress Bar -->
+  <div class="space-y-2">
+    <div class="w-full bg-slate-800 rounded-full h-3.5 p-0.5 overflow-hidden border border-slate-700/60 shadow-inner">
+      <div class="bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-400 h-full rounded-full transition-all duration-300 ease-out relative"
+           style="width: {{ batch.progress_percent }}%;">
+        <!-- Shimmer highlight -->
+        <div class="absolute inset-0 bg-white/20 animate-pulse rounded-full"></div>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between text-xs text-slate-400 pt-1">
+      <span class="text-emerald-300 font-medium truncate max-w-[280px] sm:max-w-md">
+        {{ batch.status_message|default:"Processing tables..." }}
+      </span>
+      <span class="font-mono text-slate-300">
+        {% if batch.table_count %}
+          {{ batch.tables_completed }} / {{ batch.table_count }} tables &bull; {{ batch.rows_migrated }} rows
+        {% else %}
+          Syncing...
+        {% endif %}
+      </span>
+    </div>
+  </div>
+
+  <!-- Terminal Style Log Stream -->
+  <div class="bg-slate-950/80 border border-slate-800/90 rounded-2xl p-4 font-mono text-[11px] text-slate-400 max-h-40 overflow-y-auto space-y-1">
+    <div class="text-slate-500 text-[10px] uppercase font-bold tracking-wider mb-1 flex items-center gap-1.5">
+      <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> Live Migration Telemetry Log
+    </div>
+    {% if batch.log %}
+      <pre class="whitespace-pre-wrap font-mono text-slate-300">{{ batch.log }}</pre>
+    {% else %}
+      <p class="text-slate-500 italic">Initializing catalog inspection and dynamic DDL generation...</p>
+    {% endif %}
+  </div>
+</div>

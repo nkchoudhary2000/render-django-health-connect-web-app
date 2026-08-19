@@ -1,0 +1,251 @@
+{% extends 'base.html' %}
+{% load socialaccount %}
+
+{% block title %}Google Drive & Automated Cloud Backups | HealthConnect Studio{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-8">
+  <!-- Page Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Cloud & Local Health Backups</h1>
+      <p class="text-xs sm:text-sm text-slate-400 mt-1">Export PostgreSQL tables into compressed SQL, standalone SQLite, or sync scheduled backups directly to Google Drive.</p>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Google Drive Integration Card -->
+    <div class="glass-panel p-6 rounded-2xl space-y-6">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-sky-400">
+          <i data-lucide="cloud" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-white">Google Drive Integration</h3>
+          <p class="text-[11px] text-slate-400">Automated daily & weekly cloud archives</p>
+        </div>
+      </div>
+
+      {% if is_drive_connected %}
+        <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-300 flex items-center gap-2">
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+          <span>Google Drive OAuth linked & active.</span>
+        </div>
+
+        <!-- Drive Folder Configuration -->
+        <form action="{% url 'backups:save_drive_settings' %}" method="POST" class="space-y-4 text-xs">
+          {% csrf_token %}
+          
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">Select Backup Folder</label>
+            {% if drive_folders %}
+              <select name="google_drive_folder_id" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white">
+                <option value="">-- Root Drive Folder --</option>
+                {% for f in drive_folders %}
+                  <option value="{{ f.id }}" {% if user.google_drive_folder_id == f.id %}selected{% endif %}>{{ f.name }}</option>
+                {% endfor %}
+              </select>
+            {% else %}
+              <input type="text" 
+                     name="google_drive_folder_id" 
+                     value="{{ user.google_drive_folder_id|default:'' }}" 
+                     placeholder="Folder ID (optional)" 
+                     class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white font-mono">
+            {% endif %}
+          </div>
+
+          <div class="flex items-center gap-2">
+            <input type="checkbox" 
+                   name="auto_backup_enabled" 
+                   id="auto_backup" 
+                   {% if user.auto_backup_enabled %}checked{% endif %}
+                   class="rounded bg-slate-800 border-slate-700 text-emerald-500 focus:ring-emerald-500">
+            <label for="auto_backup" class="text-slate-300 font-medium">Enable daily scheduled backup</label>
+          </div>
+
+          <button type="submit" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-700">
+            Save Drive Preferences
+          </button>
+        </form>
+
+        <!-- Create Dedicated Folder Action -->
+        <form action="{% url 'backups:create_folder' %}" method="POST" class="border-t border-slate-800 pt-3">
+          {% csrf_token %}
+          <input type="hidden" name="folder_name" value="HealthConnect Studio Backups">
+          <button type="submit" class="w-full py-2 bg-sky-950/40 hover:bg-sky-900/50 text-sky-300 font-semibold rounded-lg transition border border-sky-500/20 text-xs flex items-center justify-center gap-2">
+            <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
+            <span>Create Dedicated Drive Folder</span>
+          </button>
+        </form>
+
+      {% else %}
+        <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200 space-y-3">
+          <p>Connect your Google account with Drive scope to enable automated daily backups.</p>
+          <a href="{% provider_login_url 'google' %}" 
+             class="inline-flex items-center justify-center gap-2 w-full py-2 bg-white hover:bg-slate-100 text-slate-900 font-bold rounded-lg transition text-xs shadow">
+            <i data-lucide="link" class="w-3.5 h-3.5"></i>
+            <span>Authorize Google Drive</span>
+          </a>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Instant Manual Backup Triggers Card -->
+    <div class="lg:col-span-2 glass-panel p-6 rounded-2xl space-y-6">
+      <div>
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="download-cloud" class="w-4 h-4 text-emerald-400"></i> Instant Export & Manual Backup
+        </h3>
+        <p class="text-xs text-slate-400 mt-1">Generate immediate exports of your active Neon PostgreSQL health tables.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- 1. SQLite Export -->
+        <div class="p-4 rounded-xl bg-slate-800/40 border border-slate-700/60 flex flex-col justify-between space-y-4">
+          <div class="space-y-1">
+            <span class="text-xs font-bold text-white flex items-center gap-1.5">
+              <i data-lucide="database" class="w-3.5 h-3.5 text-emerald-400"></i> SQLite (.sqlite)
+            </span>
+            <p class="text-[11px] text-slate-400">Reconstructs a clean standalone SQLite file for mobile or offline inspection.</p>
+          </div>
+
+          <div class="space-y-2">
+            <form action="{% url 'backups:trigger' %}" method="POST">
+              {% csrf_token %}
+              <input type="hidden" name="format" value="sqlite">
+              <input type="hidden" name="destination" value="local">
+              <button type="submit" class="w-full py-2 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold rounded-lg text-xs transition shadow-md">
+                Download .sqlite
+              </button>
+            </form>
+
+            {% if is_drive_connected %}
+              <form action="{% url 'backups:trigger' %}" method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="format" value="sqlite">
+                <input type="hidden" name="destination" value="drive">
+                <button type="submit" class="w-full py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-[11px] font-semibold transition border border-slate-700">
+                  Push to Drive
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- 2. SQL Dump Export -->
+        <div class="p-4 rounded-xl bg-slate-800/40 border border-slate-700/60 flex flex-col justify-between space-y-4">
+          <div class="space-y-1">
+            <span class="text-xs font-bold text-white flex items-center gap-1.5">
+              <i data-lucide="file-code" class="w-3.5 h-3.5 text-sky-400"></i> SQL Dump (.sql.gz)
+            </span>
+            <p class="text-[11px] text-slate-400">Compressed PostgreSQL DDL and INSERT statements ready for database restore.</p>
+          </div>
+
+          <div class="space-y-2">
+            <form action="{% url 'backups:trigger' %}" method="POST">
+              {% csrf_token %}
+              <input type="hidden" name="format" value="sql">
+              <input type="hidden" name="destination" value="local">
+              <button type="submit" class="w-full py-2 bg-sky-500 hover:bg-sky-600 text-slate-950 font-bold rounded-lg text-xs transition shadow-md">
+                Download .sql.gz
+              </button>
+            </form>
+
+            {% if is_drive_connected %}
+              <form action="{% url 'backups:trigger' %}" method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="format" value="sql">
+                <input type="hidden" name="destination" value="drive">
+                <button type="submit" class="w-full py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-[11px] font-semibold transition border border-slate-700">
+                  Push to Drive
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- 3. CSV Bundle Export -->
+        <div class="p-4 rounded-xl bg-slate-800/40 border border-slate-700/60 flex flex-col justify-between space-y-4">
+          <div class="space-y-1">
+            <span class="text-xs font-bold text-white flex items-center gap-1.5">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-amber-400"></i> CSV Archive (.zip)
+            </span>
+            <p class="text-[11px] text-slate-400">Individual CSV spreadsheets per table for analysis in Excel or Pandas.</p>
+          </div>
+
+          <div class="space-y-2">
+            <form action="{% url 'backups:trigger' %}" method="POST">
+              {% csrf_token %}
+              <input type="hidden" name="format" value="csv">
+              <input type="hidden" name="destination" value="local">
+              <button type="submit" class="w-full py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-lg text-xs transition shadow-md">
+                Download .zip
+              </button>
+            </form>
+
+            {% if is_drive_connected %}
+              <form action="{% url 'backups:trigger' %}" method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="format" value="csv">
+                <input type="hidden" name="destination" value="drive">
+                <button type="submit" class="w-full py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-[11px] font-semibold transition border border-slate-700">
+                  Push to Drive
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Backup History Table -->
+  <div class="glass-panel p-6 rounded-2xl space-y-4">
+    <h3 class="text-base font-bold text-white flex items-center gap-2">
+      <i data-lucide="history" class="w-4 h-4 text-emerald-400"></i> Backup Audit History
+    </h3>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs text-left">
+        <thead class="bg-slate-800/80 text-slate-300 font-semibold border-b border-slate-700">
+          <tr>
+            <th class="py-3 px-4">Backup Type</th>
+            <th class="py-3 px-4">Filename</th>
+            <th class="py-3 px-4">Destination</th>
+            <th class="py-3 px-4">File Size</th>
+            <th class="py-3 px-4">Status</th>
+            <th class="py-3 px-4">Timestamp</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800 text-slate-400">
+          {% for log in backup_logs %}
+            <tr class="hover:bg-slate-800/30">
+              <td class="py-3 px-4 font-medium text-white">{{ log.get_backup_type_display }}</td>
+              <td class="py-3 px-4 font-mono text-[11px]">{{ log.file_name }}</td>
+              <td class="py-3 px-4">
+                <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-slate-300">
+                  {{ log.get_storage_destination_display }}
+                </span>
+              </td>
+              <td class="py-3 px-4 font-mono">{{ log.file_size|filesizeformat }}</td>
+              <td class="py-3 px-4">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase
+                  {% if log.status == 'COMPLETED' %}bg-emerald-500/10 text-emerald-400 border border-emerald-500/20
+                  {% elif log.status == 'FAILED' %}bg-rose-500/10 text-rose-400 border border-rose-500/20
+                  {% else %}bg-amber-500/10 text-amber-400 border border-amber-500/20{% endif %}">
+                  {{ log.status }}
+                </span>
+              </td>
+              <td class="py-3 px-4 text-slate-500">{{ log.created_at|date:"M d, Y H:i" }}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6" class="py-8 text-center text-slate-500">No backup records generated yet.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

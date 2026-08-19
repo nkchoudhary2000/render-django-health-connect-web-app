@@ -1,0 +1,90 @@
+<!-- Sidebar Navigation -->
+<aside class="w-64 bg-slate-900/60 backdrop-blur-md border-r border-slate-800/80 flex flex-col justify-between p-4 transition-all duration-300 z-20"
+       :class="sidebarOpen ? 'fixed inset-y-0 left-0 translate-x-0' : 'hidden lg:flex'">
+  
+  <div class="space-y-6">
+    <!-- Navigation Links -->
+    <div class="space-y-1">
+      <div class="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Core Platform</div>
+
+      <a href="{% url 'dashboard:index' %}" 
+         class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all {% if request.resolver_match.app_name == 'dashboard' and request.resolver_match.url_name == 'index' %}bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 shadow-sm{% else %}text-slate-400 hover:text-slate-200 hover:bg-slate-800/50{% endif %}">
+        <i data-lucide="layout-grid" class="w-4 h-4"></i>
+        <span>Live Dashboard</span>
+      </a>
+
+      <a href="{% url 'dashboard:explorer' %}" 
+         class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all {% if request.resolver_match.app_name == 'dashboard' and request.resolver_match.url_name == 'explorer' %}bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 shadow-sm{% else %}text-slate-400 hover:text-slate-200 hover:bg-slate-800/50{% endif %}">
+        <i data-lucide="table" class="w-4 h-4"></i>
+        <span>Data Explorer & Inline Edit</span>
+      </a>
+
+      <a href="{% url 'ingestion:upload' %}" 
+         class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all {% if request.resolver_match.app_name == 'ingestion' and request.resolver_match.url_name == 'upload' %}bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 shadow-sm{% else %}text-slate-400 hover:text-slate-200 hover:bg-slate-800/50{% endif %}">
+        <i data-lucide="database-zap" class="w-4 h-4"></i>
+        <span>DB Ingest & Schema Sync</span>
+      </a>
+
+      <a href="{% url 'ingestion:sync_hub' %}" 
+         class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all {% if request.resolver_match.app_name == 'ingestion' and request.resolver_match.url_name == 'sync_hub' %}bg-teal-500/15 text-teal-300 border border-teal-500/20 shadow-sm{% else %}text-slate-400 hover:text-slate-200 hover:bg-slate-800/50{% endif %}">
+        <i data-lucide="cloud" class="w-4 h-4 text-teal-400"></i>
+        <span>Neon Cloud Sync Hub</span>
+      </a>
+
+      <a href="{% url 'backups:index' %}" 
+         class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all {% if request.resolver_match.app_name == 'backups' %}bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 shadow-sm{% else %}text-slate-400 hover:text-slate-200 hover:bg-slate-800/50{% endif %}">
+        <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+        <span>Google Drive Backups</span>
+      </a>
+    </div>
+
+    <!-- Administrative Suite (if admin) -->
+    {% if user.is_staff or user.is_superuser or user.role == 'ADMIN' %}
+      <div class="space-y-1">
+        <div class="px-3 text-[11px] font-semibold text-amber-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+          <i data-lucide="shield" class="w-3.5 h-3.5"></i> Admin Control Suite
+        </div>
+
+        <a href="{% url 'admin_panel:overview' %}" 
+           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all {% if request.resolver_match.app_name == 'admin_panel' and request.resolver_match.url_name == 'overview' %}bg-amber-500/15 text-amber-400 border border-amber-500/20{% else %}text-slate-400 hover:text-slate-200 hover:bg-slate-800/50{% endif %}">
+          <i data-lucide="gauge" class="w-4 h-4"></i>
+          <span>System Overview</span>
+        </a>
+
+        <a href="{% url 'admin_panel:users' %}" 
+           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all {% if request.resolver_match.app_name == 'admin_panel' and request.resolver_match.url_name == 'users' %}bg-amber-500/15 text-amber-400 border border-amber-500/20{% else %}text-slate-400 hover:text-slate-200 hover:bg-slate-800/50{% endif %}">
+          <i data-lucide="users" class="w-4 h-4"></i>
+          <span>User Management</span>
+        </a>
+
+        <a href="{% url 'admin_panel:tables' %}" 
+           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all {% if request.resolver_match.app_name == 'admin_panel' and request.resolver_match.url_name == 'tables' %}bg-amber-500/15 text-amber-400 border border-amber-500/20{% else %}text-slate-400 hover:text-slate-200 hover:bg-slate-800/50{% endif %}">
+          <i data-lucide="server" class="w-4 h-4"></i>
+          <span>Dynamic PostgreSQL Tables</span>
+        </a>
+
+        <a href="{% url 'admin_panel:audit_logs' %}" 
+           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all {% if request.resolver_match.app_name == 'admin_panel' and request.resolver_match.url_name == 'audit_logs' %}bg-amber-500/15 text-amber-400 border border-amber-500/20{% else %}text-slate-400 hover:text-slate-200 hover:bg-slate-800/50{% endif %}">
+          <i data-lucide="file-clock" class="w-4 h-4"></i>
+          <span>Audit Logs</span>
+        </a>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Workspace Status Card -->
+  <div class="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/50 text-xs text-slate-400 space-y-2">
+    <div class="flex items-center justify-between text-slate-300 font-semibold">
+      <span>Workspace Stats</span>
+      <span class="text-emerald-400">{{ workspace_table_count }} Tables</span>
+    </div>
+    <div class="flex items-center justify-between text-[11px]">
+      <span>Active Widgets:</span>
+      <span class="text-slate-200 font-mono">{{ workspace_widgets_count }}</span>
+    </div>
+    <div class="border-t border-slate-700/50 pt-2 flex items-center gap-1.5 text-[11px] text-slate-400">
+      <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+      <span class="truncate">Neon Serverless DB</span>
+    </div>
+  </div>
+</aside>

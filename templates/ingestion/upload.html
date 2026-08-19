@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+
+{% block title %}SQLite Ingestion & Dynamic Schema Engine | HealthConnect Studio{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-8" x-data="{ isDragging: false }">
+  <!-- Page Header -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">SQLite Ingestion & Dynamic Schema Sync</h1>
+      <p class="text-sm text-slate-400 mt-1">Upload SQLite exports (.db, .sqlite, .sqlite3) from Android/Apple Health Connect to generate live Neon PostgreSQL tables.</p>
+    </div>
+
+    <!-- Quick Demo DB Button -->
+    <form action="{% url 'ingestion:generate_sample' %}" method="POST">
+      {% csrf_token %}
+      <button type="submit" class="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-bold rounded-xl text-xs transition shadow-lg shadow-emerald-500/20">
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+        <span>Load 7-Day Demo Dataset</span>
+      </button>
+    </form>
+  </div>
+
+  <!-- Interactive Dropzone -->
+  <div class="glass-panel p-8 rounded-3xl border-2 border-dashed transition-all"
+       :class="isDragging ? 'border-emerald-500 bg-emerald-500/10' : 'border-slate-700/80 bg-slate-900/40'"
+       @dragover.prevent="isDragging = true"
+       @dragleave.prevent="isDragging = false"
+       @drop.prevent="isDragging = false; $refs.fileInput.files = $event.dataTransfer.files; htmx.trigger($refs.uploadForm, 'submit')">
+
+    <form id="uploadForm" 
+          x-ref="uploadForm"
+          hx-post="{% url 'ingestion:inspect_api' %}" 
+          hx-target="#schema-preview-container" 
+          hx-encoding="multipart/form-data" 
+          hx-indicator="#upload-spinner"
+          class="flex flex-col items-center justify-center text-center space-y-4">
+      {% csrf_token %}
+      
+      <div class="w-16 h-16 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-emerald-400 shadow-xl">
+        <i data-lucide="upload-cloud" class="w-8 h-8"></i>
+      </div>
+
+      <div class="space-y-1">
+        <h3 class="text-lg font-bold text-white">Drag & Drop your Health Connect SQLite .db file</h3>
+        <p class="text-xs text-slate-400">Supports .db, .sqlite, .sqlite3 files up to 200MB</p>
+      </div>
+
+      <input type="file" 
+             name="db_file" 
+             id="db_file" 
+             x-ref="fileInput"
+             accept=".db,.sqlite,.sqlite3" 
+             class="hidden" 
+             @change="htmx.trigger($refs.uploadForm, 'submit')">
+
+      <label for="db_file" 
+             class="cursor-pointer px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-semibold rounded-xl border border-slate-600 transition shadow-md">
+        Browse File from Device
+      </label>
+
+      <!-- Upload Loading Indicator -->
+      <div id="upload-spinner" class="htmx-indicator flex items-center gap-2 text-emerald-400 text-xs font-semibold pt-2">
+        <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+        </svg>
+        <span>Inspecting SQLite schemas & catalog metadata...</span>
+      </div>
+    </form>
+  </div>
+
+  <!-- Dynamic Schema Inspection & Migration Container -->
+  <div id="schema-preview-container"></div>
+
+  <!-- Active Dynamic Tables List -->
+  <div class="glass-panel p-6 rounded-2xl space-y-4">
+    <div class="flex items-center justify-between">
+      <h3 class="text-base font-bold text-white flex items-center gap-2">
+        <i data-lucide="database" class="w-4 h-4 text-emerald-400"></i> Active Neon PostgreSQL Tables ({{ total_tables }})
+      </h3>
+      <a href="{% url 'dashboard:explorer' %}" class="text-xs text-emerald-400 hover:underline">Open Data Explorer &rarr;</a>
+    </div>
+
+    {% if tables %}
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {% for tbl in tables %}
+          <div class="p-4 rounded-xl bg-slate-800/40 border border-slate-700/60 hover:border-emerald-500/30 transition space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white truncate max-w-[170px]">{{ tbl.display_title|default:tbl.source_table_name }}</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                {{ tbl.row_count }} rows
+              </span>
+            </div>
+            <div class="text-[11px] text-slate-400 font-mono truncate">
+              PG: {{ tbl.pg_table_name }}
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-800">
+              <span>Category: {{ tbl.get_detected_category_display }}</span>
+              <span>{{ tbl.columns_schema|length }} cols</span>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="py-8 text-center text-slate-500 text-xs">
+        No dynamic tables created yet. Upload a database file or click "Load 7-Day Demo Dataset" above.
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

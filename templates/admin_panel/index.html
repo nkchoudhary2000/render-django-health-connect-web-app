@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+
+{% block title %}System Overview | Custom Admin Console{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-8">
+  <!-- Page Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2">
+        <span class="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded">Admin Suite</span>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">System Control Console</h1>
+      </div>
+      <p class="text-xs sm:text-sm text-slate-400 mt-1">Platform telemetry, user access control, Neon PostgreSQL storage metrics, and audit logs.</p>
+    </div>
+  </div>
+
+  <!-- System KPI Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="glass-panel p-5 rounded-2xl border-l-4 border-amber-500 space-y-2">
+      <div class="flex items-center justify-between text-slate-400 text-xs font-semibold">
+        <span>Registered Users</span>
+        <i data-lucide="users" class="w-4 h-4 text-amber-400"></i>
+      </div>
+      <div class="text-2xl font-black text-white font-heading">{{ total_users }}</div>
+      <div class="text-[11px] text-slate-500">{{ admin_users }} Superusers / Admins</div>
+    </div>
+
+    <div class="glass-panel p-5 rounded-2xl border-l-4 border-emerald-500 space-y-2">
+      <div class="flex items-center justify-between text-slate-400 text-xs font-semibold">
+        <span>Dynamic PG Tables</span>
+        <i data-lucide="table" class="w-4 h-4 text-emerald-400"></i>
+      </div>
+      <div class="text-2xl font-black text-white font-heading">{{ total_tables }}</div>
+      <div class="text-[11px] text-emerald-400 font-medium">{{ total_records|default:0 }} rows indexed</div>
+    </div>
+
+    <div class="glass-panel p-5 rounded-2xl border-l-4 border-sky-500 space-y-2">
+      <div class="flex items-center justify-between text-slate-400 text-xs font-semibold">
+        <span>Database Engine & Size</span>
+        <i data-lucide="database" class="w-4 h-4 text-sky-400"></i>
+      </div>
+      <div class="text-xl font-black text-white font-heading truncate">{{ db_size }}</div>
+      <div class="text-[11px] text-slate-500 font-mono capitalize">{{ db_vendor }}</div>
+    </div>
+
+    <div class="glass-panel p-5 rounded-2xl border-l-4 border-purple-500 space-y-2">
+      <div class="flex items-center justify-between text-slate-400 text-xs font-semibold">
+        <span>Cloud Backups Executed</span>
+        <i data-lucide="cloud" class="w-4 h-4 text-purple-400"></i>
+      </div>
+      <div class="text-2xl font-black text-white font-heading">{{ total_backups }}</div>
+      <div class="text-[11px] text-purple-400 font-medium">Auto & Manual Archives</div>
+    </div>
+  </div>
+
+  <!-- Recent Platform Activity -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Recent Ingestions -->
+    <div class="glass-panel p-6 rounded-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i data-lucide="upload-cloud" class="w-4 h-4 text-emerald-400"></i> Recent Ingestion Batches
+        </h3>
+        <a href="{% url 'admin_panel:audit_logs' %}" class="text-xs text-slate-400 hover:text-white">View All &rarr;</a>
+      </div>
+
+      <div class="space-y-3">
+        {% for b in recent_ingestions %}
+          <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/40 border border-slate-700/50 text-xs">
+            <div>
+              <div class="font-bold text-white">{{ b.filename }}</div>
+              <div class="text-[11px] text-slate-400">{{ b.user.email }} &bull; {{ b.created_at|date:"M d, H:i" }}</div>
+            </div>
+            <div class="text-right">
+              <span class="text-emerald-400 font-bold font-mono">{{ b.row_count }} rows</span>
+              <div class="text-[10px] text-slate-500">{{ b.duration_seconds }}s</div>
+            </div>
+          </div>
+        {% empty %}
+          <p class="text-xs text-slate-500 text-center py-4">No recent ingestions.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Recent Users -->
+    <div class="glass-panel p-6 rounded-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i data-lucide="users" class="w-4 h-4 text-amber-400"></i> Recently Joined Users
+        </h3>
+        <a href="{% url 'admin_panel:users' %}" class="text-xs text-slate-400 hover:text-white">Manage &rarr;</a>
+      </div>
+
+      <div class="space-y-3">
+        {% for u in recent_users %}
+          <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/40 border border-slate-700/50 text-xs">
+            <div class="flex items-center gap-2.5">
+              <div class="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 text-amber-400 font-bold flex items-center justify-center text-[10px]">
+                {{ u.email|slice:":2"|upper }}
+              </div>
+              <div>
+                <div class="font-bold text-white truncate max-w-[150px]">{{ u.email }}</div>
+                <div class="text-[10px] text-slate-500">{{ u.date_joined|date:"M d, Y" }}</div>
+              </div>
+            </div>
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase
+              {% if u.role == 'ADMIN' %}bg-amber-500/10 text-amber-400 border border-amber-500/20{% else %}bg-slate-800 text-slate-400{% endif %}">
+              {{ u.get_role_display }}
+            </span>
+          </div>
+        {% empty %}
+          <p class="text-xs text-slate-500 text-center py-4">No users registered.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Danger Zone: Wipe Clean Database -->
+  <div class="glass-panel p-6 sm:p-8 rounded-3xl border border-rose-500/30 bg-rose-950/10 space-y-4" x-data="{ showWipeModal: false, confirmText: '' }">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2 text-rose-400">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+          <h3 class="text-base font-bold text-white">Danger Zone: Wipe Clean Database</h3>
+        </div>
+        <p class="text-xs text-slate-400 max-w-2xl">
+          Permanently drops all dynamic health tables (<code class="text-rose-300">hc_*</code>), clears all ingestion metadata, batches, and dashboard widgets across local SQLite and remote Neon PostgreSQL. User login accounts are preserved.
+        </p>
+      </div>
+
+      <button @click="showWipeModal = true" 
+              class="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-rose-600/20 flex items-center gap-2 transition shrink-0">
+        <i data-lucide="trash-2" class="w-4 h-4"></i>
+        <span>Wipe Clean Database</span>
+      </button>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div x-show="showWipeModal" 
+         x-cloak
+         class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div @click.away="showWipeModal = false" 
+           class="glass-panel p-6 sm:p-8 rounded-3xl border border-rose-500/40 bg-slate-900 max-w-lg w-full space-y-5 animate-in zoom-in-95 duration-150">
+        <div class="flex items-center gap-3 text-rose-400">
+          <div class="w-10 h-10 rounded-2xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center">
+            <i data-lucide="alert-octagon" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-white">Confirm Database Wipe</h3>
+            <p class="text-xs text-slate-400">This action cannot be undone.</p>
+          </div>
+        </div>
+
+        <p class="text-xs text-slate-300">
+          To confirm, type <strong class="text-rose-400 font-mono">WIPE</strong> in the input box below and submit:
+        </p>
+
+        <form action="{% url 'admin_panel:wipe_database' %}" method="POST" class="space-y-4">
+          {% csrf_token %}
+          <input type="text" 
+                 x-model="confirmText"
+                 placeholder="Type WIPE to confirm"
+                 class="w-full px-4 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500 font-mono">
+
+          <div class="flex items-center justify-end gap-3 pt-2">
+            <button type="button" 
+                    @click="showWipeModal = false; confirmText = ''"
+                    class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition">
+              Cancel
+            </button>
+            <button type="submit"
+                    :disabled="confirmText.trim().toUpperCase() !== 'WIPE'"
+                    class="px-5 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl shadow-lg shadow-rose-600/30 transition flex items-center gap-2">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>Confirm & Wipe Everything</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

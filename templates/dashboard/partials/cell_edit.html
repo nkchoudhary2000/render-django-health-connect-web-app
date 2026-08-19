@@ -1,0 +1,16 @@
+<!-- Inline Cell Edit Form -->
+<form hx-post="{% url 'dashboard:update_cell' table_meta.id %}"
+      hx-target="this"
+      hx-swap="outerHTML"
+      class="inline-block m-0 p-0">
+  {% csrf_token %}
+  <input type="hidden" name="row_id" value="{{ row_id }}">
+  <input type="hidden" name="column_name" value="{{ column_name }}">
+  <input type="text" 
+         name="new_value" 
+         value="{{ value|default:'' }}" 
+         autofocus
+         hx-trigger="blur"
+         onkeydown="if(event.key==='Escape'){ htmx.ajax('GET', '{% url 'dashboard:table_rows' table_meta.id %}', '#table-rows-container'); }"
+         class="w-full min-w-[90px] px-2 py-1 bg-emerald-950/80 border border-emerald-400 rounded text-xs text-white focus:outline-none focus:ring-1 focus:ring-emerald-400 shadow-inner">
+</form>

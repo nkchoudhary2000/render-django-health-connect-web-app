@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+
+{% block title %}Dynamic PostgreSQL Tables | Custom Admin Console{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-6">
+  <div>
+    <h1 class="text-2xl font-bold text-white tracking-tight">Dynamic PostgreSQL Health Tables</h1>
+    <p class="text-sm text-slate-400">All dynamically generated tables across all users in the Neon database.</p>
+  </div>
+
+  <div class="glass-panel rounded-2xl overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs text-left">
+        <thead class="bg-slate-800/80 text-slate-300 font-semibold border-b border-slate-700">
+          <tr>
+            <th class="py-3 px-4">Display Title</th>
+            <th class="py-3 px-4">PostgreSQL Table</th>
+            <th class="py-3 px-4">Owner (User)</th>
+            <th class="py-3 px-4">Category</th>
+            <th class="py-3 px-4">Row Count</th>
+            <th class="py-3 px-4">Last Synced</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800 text-slate-300">
+          {% for tbl in tables %}
+            <tr class="hover:bg-slate-800/30">
+              <td class="py-3 px-4 font-bold text-white">{{ tbl.display_title|default:tbl.source_table_name }}</td>
+              <td class="py-3 px-4 font-mono text-[11px] text-emerald-400">{{ tbl.pg_table_name }}</td>
+              <td class="py-3 px-4 text-slate-400">{{ tbl.user.email }}</td>
+              <td class="py-3 px-4">
+                <span class="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300">
+                  {{ tbl.get_detected_category_display }}
+                </span>
+              </td>
+              <td class="py-3 px-4 font-mono font-bold">{{ tbl.row_count }}</td>
+              <td class="py-3 px-4 text-slate-500">{{ tbl.last_synced_at|date:"M d, Y H:i" }}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6" class="py-8 text-center text-slate-500">No dynamic tables exist in PostgreSQL.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

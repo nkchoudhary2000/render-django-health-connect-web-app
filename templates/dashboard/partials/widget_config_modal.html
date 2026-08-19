@@ -1,0 +1,264 @@
+<!-- Widget Graph & Column Manipulation Modal -->
+<div class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4" 
+     id="widget-config-modal-root">
+  
+  <div class="glass-panel p-6 sm:p-8 rounded-3xl border border-emerald-500/30 bg-slate-900 max-w-2xl w-full space-y-6 shadow-2xl animate-in zoom-in-95 duration-150 max-h-[92vh] overflow-y-auto"
+       x-data="{ 
+         datePreset: '{{ current_date_preset|default:'all' }}',
+         calcMethod: '{{ current_agg|default:'auto' }}',
+         timeInterval: '{{ current_interval|default:'daily' }}'
+       }">
+    
+    <!-- Modal Header -->
+    <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-lg font-bold text-white">Panel Graph & Aggregation Customizer</h3>
+          <p class="text-xs text-slate-400 font-mono">{{ table_meta.source_table_name }} ({{ table_meta.row_count }} records)</p>
+        </div>
+      </div>
+      <button type="button" 
+              onclick="document.getElementById('widget-config-modal-root').remove()" 
+              class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- Form -->
+    <form id="widget-config-form" 
+          onsubmit="submitWidgetConfig(event, {{ widget.id }})" 
+          class="space-y-4">
+      {% csrf_token %}
+
+      <!-- Widget Title & Visualization Type -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="space-y-1">
+          <label class="text-xs font-bold text-slate-300">Widget Display Title</label>
+          <input type="text" 
+                 name="title" 
+                 value="{{ widget.title|default:table_meta.display_title }}" 
+                 placeholder="e.g. Daily Sleep (Hours) / Heart Rate"
+                 class="w-full px-3.5 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 font-medium">
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-xs font-bold text-slate-300">Visualization Type</label>
+          <select name="chart_type" 
+                  class="w-full px-3.5 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500">
+            <option value="spline_area" {% if widget.chart_type == 'spline_area' %}selected{% endif %}>Spline Area Chart (Time-Series Gradient)</option>
+            <option value="line" {% if widget.chart_type == 'line' %}selected{% endif %}>Line Chart (Smooth Curves)</option>
+            <option value="bar_chart" {% if widget.chart_type == 'bar_chart' %}selected{% endif %}>Bar / Column Chart</option>
+            <option value="donut_chart" {% if widget.chart_type == 'donut_chart' %}selected{% endif %}>Donut / Breakdown Chart</option>
+            <option value="kpi_card" {% if widget.chart_type == 'kpi_card' %}selected{% endif %}>KPI Metric Summary Card (Avg, Peak, Latest)</option>
+            <option value="table_view" {% if widget.chart_type == 'table_view' %}selected{% endif %}>Data Table Records View</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Section: Axis & Column Mapping -->
+      <div class="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-3">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5 border-b border-slate-800/80 pb-2">
+          <i data-lucide="axis-3d" class="w-3.5 h-3.5"></i>
+          <span>Axis & Metric Mapping</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Time / X-Axis Column -->
+          <div class="space-y-1">
+            <label class="text-xs font-semibold text-slate-300 flex items-center gap-1">
+              <i data-lucide="calendar" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>X-Axis (Start / Event Time)</span>
+            </label>
+            <select name="time_column" 
+                    class="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500 font-mono">
+              <option value="__imported_at">__imported_at (Default Studio Time)</option>
+              {% for col in columns %}
+                <option value="{{ col.clean_name }}" {% if col.clean_name == current_time_col %}selected{% endif %}>
+                  {{ col.clean_name }} ({{ col.pg_type }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- End-Time Column (For Sleep & Session Durations) -->
+          <div class="space-y-1">
+            <label class="text-xs font-semibold text-slate-300 flex items-center gap-1">
+              <i data-lucide="clock" class="w-3.5 h-3.5 text-sky-400"></i>
+              <span>End-Time (Optional for Duration/Sleep)</span>
+            </label>
+            <select name="end_time_column" 
+                    class="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500 font-mono">
+              <option value="">-- None (Single Timestamp) --</option>
+              {% for col in columns %}
+                <option value="{{ col.clean_name }}" {% if col.clean_name == current_end_time_col %}selected{% endif %}>
+                  {{ col.clean_name }} ({{ col.pg_type }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- Primary Value / Y-Axis Metric Column -->
+          <div class="space-y-1">
+            <label class="text-xs font-semibold text-slate-300 flex items-center gap-1">
+              <i data-lucide="trending-up" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>Y-Axis Metric Column</span>
+            </label>
+            <select name="value_column" 
+                    class="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500 font-mono">
+              {% for col in columns %}
+                {% if col.clean_name != '__user_id' and col.clean_name != '__hc_id' %}
+                  <option value="{{ col.clean_name }}" {% if col.clean_name == current_val_col %}selected{% endif %}>
+                    {{ col.clean_name }} ({{ col.pg_type }})
+                  </option>
+                {% endif %}
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- Secondary Metric Column (Comparison) -->
+          <div class="space-y-1">
+            <label class="text-xs font-semibold text-slate-300 flex items-center gap-1">
+              <i data-lucide="git-compare" class="w-3.5 h-3.5 text-sky-400"></i>
+              <span>Secondary Y-Metric (Comparison)</span>
+            </label>
+            <select name="secondary_value_column" 
+                    class="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500 font-mono">
+              <option value="">-- None --</option>
+              {% for col in columns %}
+                {% if col.clean_name != '__user_id' and col.clean_name != '__hc_id' %}
+                  <option value="{{ col.clean_name }}" {% if col.clean_name == current_sec_col %}selected{% endif %}>
+                    {{ col.clean_name }} ({{ col.pg_type }})
+                  </option>
+                {% endif %}
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section: Time Grouping & Calculation Rule -->
+      <div class="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-3">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5 border-b border-slate-800/80 pb-2">
+          <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
+          <span>Time Grouping & Health Calculation Rule</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Time Interval -->
+          <div class="space-y-1">
+            <label class="text-xs font-semibold text-slate-300">Time Interval / Aggregation</label>
+            <select name="time_interval" 
+                    x-model="timeInterval"
+                    class="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500">
+              <option value="daily" {% if current_interval == 'daily' %}selected{% endif %}>📅 Daily (Per Day Aggregate - Recommended)</option>
+              <option value="weekly" {% if current_interval == 'weekly' %}selected{% endif %}>📆 Weekly (Per Week Aggregate)</option>
+              <option value="monthly" {% if current_interval == 'monthly' %}selected{% endif %}>📊 Monthly (Per Month Aggregate)</option>
+              <option value="raw" {% if current_interval == 'raw' %}selected{% endif %}>⏱️ Raw (Individual Logged Events)</option>
+            </select>
+          </div>
+
+          <!-- Calculation Method -->
+          <div class="space-y-1">
+            <label class="text-xs font-semibold text-slate-300">Metric Calculation</label>
+            <select name="aggregation" 
+                    x-model="calcMethod"
+                    class="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500">
+              <option value="auto" {% if current_agg == 'auto' %}selected{% endif %}>⚡ Auto-Detect Best (Recommended)</option>
+              <option value="duration_hours" {% if current_agg == 'duration_hours' %}selected{% endif %}>🌙 Total Duration in Hours (Sleep / Sessions)</option>
+              <option value="sum" {% if current_agg == 'sum' %}selected{% endif %}>➕ Total Sum (Steps, Calories, Distance)</option>
+              <option value="avg" {% if current_agg == 'avg' %}selected{% endif %}>📈 Average / Mean (Heart Rate bpm, Pressure)</option>
+              <option value="max" {% if current_agg == 'max' %}selected{% endif %}>🔺 Peak / Maximum (Max Heart Rate)</option>
+              <option value="min" {% if current_agg == 'min' %}selected{% endif %}>🔻 Minimum / Lowest (Resting Pulse)</option>
+              <option value="latest" {% if current_agg == 'latest' %}selected{% endif %}>🕒 Latest Record</option>
+              <option value="count" {% if current_agg == 'count' %}selected{% endif %}>🔢 Count of Logged Events</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section: Date Range Filter -->
+      <div class="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-3">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5 border-b border-slate-800/80 pb-2">
+          <i data-lucide="filter" class="w-3.5 h-3.5"></i>
+          <span>Date Range Filter</span>
+        </div>
+
+        <div class="space-y-3">
+          <div class="space-y-1">
+            <label class="text-xs font-semibold text-slate-300">Date Range Preset</label>
+            <select name="date_preset" 
+                    x-model="datePreset"
+                    class="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500">
+              <option value="all" {% if current_date_preset == 'all' %}selected{% endif %}>All Available Health History</option>
+              <option value="7d" {% if current_date_preset == '7d' %}selected{% endif %}>Last 7 Days</option>
+              <option value="30d" {% if current_date_preset == '30d' %}selected{% endif %}>Last 30 Days</option>
+              <option value="90d" {% if current_date_preset == '90d' %}selected{% endif %}>Last 90 Days</option>
+              <option value="this_month" {% if current_date_preset == 'this_month' %}selected{% endif %}>This Calendar Month</option>
+              <option value="custom" {% if current_date_preset == 'custom' %}selected{% endif %}>Custom Date Range (Specify Dates Below)</option>
+            </select>
+          </div>
+
+          <!-- Custom Date Pickers (Shown when custom is selected) -->
+          <div x-show="datePreset === 'custom'" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div class="space-y-1">
+              <label class="text-[11px] font-medium text-slate-300">Start Date (From)</label>
+              <input type="date" 
+                     name="date_from" 
+                     value="{{ current_date_from }}" 
+                     class="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500 font-mono">
+            </div>
+            <div class="space-y-1">
+              <label class="text-[11px] font-medium text-slate-300">End Date (To)</label>
+              <input type="date" 
+                     name="date_to" 
+                     value="{{ current_date_to }}" 
+                     class="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500 font-mono">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Max Limit & Sort Order -->
+      <div class="grid grid-cols-2 gap-3">
+        <div class="space-y-1">
+          <label class="text-xs font-semibold text-slate-300">Max Buckets / Points</label>
+          <select name="record_limit" 
+                  class="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500">
+            <option value="50" {% if current_limit == 50 or current_limit == '50' %}selected{% endif %}>50 points</option>
+            <option value="100" {% if current_limit == 100 or current_limit == '100' %}selected{% endif %}>100 points</option>
+            <option value="200" {% if current_limit == 200 or current_limit == '200' %}selected{% endif %}>200 points</option>
+            <option value="500" {% if current_limit == 500 or current_limit == '500' %}selected{% endif %}>500 points</option>
+            <option value="1000" {% if current_limit == 1000 or current_limit == '1000' %}selected{% endif %}>1000 points</option>
+          </select>
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-xs font-semibold text-slate-300">Chronological Order</label>
+          <select name="sort_order" 
+                  class="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500">
+            <option value="ASC" {% if current_sort == 'ASC' %}selected{% endif %}>Oldest &rarr; Newest (Time Sequence)</option>
+            <option value="DESC" {% if current_sort == 'DESC' %}selected{% endif %}>Most Recent First</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+        <button type="button" 
+                onclick="document.getElementById('widget-config-modal-root').remove()"
+                class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition">
+          Cancel
+        </button>
+
+        <button type="submit"
+                class="px-6 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-extrabold text-xs rounded-xl shadow-lg shadow-emerald-500/20 transition flex items-center gap-2">
+          <i data-lucide="check" class="w-4 h-4"></i>
+          <span>Save & Apply Configuration</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

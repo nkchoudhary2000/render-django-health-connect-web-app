@@ -1,0 +1,235 @@
+{% load dashboard_tags %}
+
+<div class="space-y-4">
+  <!-- Interactive Filter & Traversal Toolbar -->
+  <form id="explorer-filter-form" 
+        hx-get="{% url 'dashboard:table_rows' table_meta.id %}" 
+        hx-target="#table-rows-container" 
+        hx-trigger="submit, change from:select"
+        class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-3">
+    
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
+      <!-- 1. Global Search across all columns -->
+      <div class="lg:col-span-4 relative">
+        <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Global Search</label>
+        <div class="relative">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5"></i>
+          <input type="text" 
+                 name="q" 
+                 value="{{ query }}" 
+                 placeholder="Search all columns..." 
+                 hx-get="{% url 'dashboard:table_rows' table_meta.id %}" 
+                 hx-trigger="keyup changed delay:350ms" 
+                 hx-include="#explorer-filter-form"
+                 hx-target="#table-rows-container"
+                 class="w-full pl-9 pr-3 py-1.5 bg-slate-800 border border-slate-700/80 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition">
+        </div>
+      </div>
+
+      <!-- 2. Specific Column Filter Selector -->
+      <div class="lg:col-span-3">
+        <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Filter by Column</label>
+        <select name="filter_col" 
+                class="w-full px-3 py-1.5 bg-slate-800 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500 font-mono transition">
+          <option value="">-- All Columns --</option>
+          {% for col in columns %}
+            <option value="{{ col }}" {% if filter_col == col %}selected{% endif %}>{{ col }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- 3. Specific Column Filter Value -->
+      <div class="lg:col-span-3">
+        <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Column Value</label>
+        <input type="text" 
+               name="filter_val" 
+               value="{{ filter_val }}" 
+               placeholder="Filter match..." 
+               hx-get="{% url 'dashboard:table_rows' table_meta.id %}" 
+               hx-trigger="keyup changed delay:350ms" 
+               hx-include="#explorer-filter-form"
+               hx-target="#table-rows-container"
+               class="w-full px-3 py-1.5 bg-slate-800 border border-slate-700/80 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 font-mono transition">
+      </div>
+
+      <!-- 4. Rows Per Page -->
+      <div class="lg:col-span-2">
+        <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Per Page</label>
+        <select name="per_page" 
+                class="w-full px-3 py-1.5 bg-slate-800 border border-slate-700/80 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500 transition">
+          <option value="15" {% if per_page == 15 %}selected{% endif %}>15 rows</option>
+          <option value="25" {% if per_page == 25 %}selected{% endif %}>25 rows</option>
+          <option value="50" {% if per_page == 50 %}selected{% endif %}>50 rows</option>
+          <option value="100" {% if per_page == 100 %}selected{% endif %}>100 rows</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Second Row: Sorting and Reset Actions -->
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/80">
+      <div class="flex flex-wrap items-center gap-3 text-xs">
+        <span class="text-[11px] font-bold text-slate-400 uppercase flex items-center gap-1">
+          <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-emerald-400"></i> Sort By:
+        </span>
+
+        <!-- Sort Column Dropdown -->
+        <select name="sort_col" 
+                class="px-3 py-1 bg-slate-800 border border-slate-700/80 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-500 font-mono">
+          <option value="__hc_id" {% if sort_col == '__hc_id' %}selected{% endif %}># Row ID (__hc_id)</option>
+          {% for col in columns %}
+            {% if col != '__hc_id' %}
+              <option value="{{ col }}" {% if sort_col == col %}selected{% endif %}>{{ col }}</option>
+            {% endif %}
+          {% endfor %}
+        </select>
+
+        <!-- Sort Direction Dropdown -->
+        <select name="sort_dir" 
+                class="px-3 py-1 bg-slate-800 border border-slate-700/80 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-500">
+          <option value="DESC" {% if sort_dir == 'DESC' %}selected{% endif %}>Descending (Newest / High)</option>
+          <option value="ASC" {% if sort_dir == 'ASC' %}selected{% endif %}>Ascending (Oldest / Low)</option>
+        </select>
+      </div>
+
+      <!-- Quick Reset Button -->
+      <div class="flex items-center gap-2">
+        {% if query or filter_val or filter_col or sort_col != '__hc_id' or sort_dir != 'DESC' %}
+          <button type="button" 
+                  hx-get="{% url 'dashboard:table_rows' table_meta.id %}" 
+                  hx-target="#table-rows-container"
+                  class="px-3 py-1 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 rounded-lg border border-rose-500/20 transition flex items-center gap-1.5">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            <span>Reset Filters</span>
+          </button>
+        {% endif %}
+      </div>
+    </div>
+  </form>
+
+  <!-- Filter & Traverse Status Bar -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1 text-xs text-slate-400">
+    <div class="flex items-center gap-2">
+      <span class="font-medium text-white">
+        Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ total_filtered_rows }} records
+      </span>
+      {% if total_filtered_rows != total_table_rows %}
+        <span class="text-[11px] text-amber-400 font-mono">
+          (Filtered from {{ total_table_rows }} total)
+        </span>
+      {% endif %}
+    </div>
+    
+    <div class="text-[11px] text-slate-500 flex items-center gap-1">
+      <i data-lucide="info" class="w-3 h-3 text-slate-400"></i>
+      <span>Click any table cell with pencil icon to edit inline</span>
+    </div>
+  </div>
+
+  <!-- Data Grid Table -->
+  <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/40">
+    <table class="w-full text-xs text-left">
+      <thead class="bg-slate-800/90 text-slate-300 font-bold border-b border-slate-700">
+        <tr>
+          <th class="py-2.5 px-3 text-slate-400 w-14 text-center font-mono"># ID</th>
+          {% for col in columns %}
+            {% if col != '__hc_id' %}
+              <th class="py-2.5 px-3 whitespace-nowrap font-mono text-[11px] text-slate-200">{{ col }}</th>
+            {% endif %}
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-800/80 text-slate-300">
+        {% for row in page_obj %}
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-2.5 px-3 text-center text-slate-400 font-mono font-semibold">{{ row|dict_get:"__hc_id" }}</td>
+            {% for col in columns %}
+              {% if col != '__hc_id' %}
+                <td class="py-2 px-3 whitespace-nowrap">
+                  {% if col == '__imported_at' %}
+                    <span class="text-slate-400 font-mono text-[11px]">{{ row|dict_get:col|format_cell_display:col }}</span>
+                  {% else %}
+                    <div class="group relative cursor-pointer flex items-center justify-between p-1 rounded hover:bg-slate-800/90 transition border border-transparent hover:border-slate-700/60"
+                         hx-get="{% url 'dashboard:edit_cell_form' table_meta.id %}?row_id={{ row|dict_get:'__hc_id' }}&column_name={{ col }}&value={{ row|dict_get:col }}"
+                         hx-target="this"
+                         hx-swap="outerHTML">
+                      <span class="truncate max-w-[220px] font-mono text-[11px] text-slate-200" title="{{ row|dict_get:col|format_cell_display:col }}">{{ row|dict_get:col|format_cell_display:col }}</span>
+                      <i data-lucide="pencil" class="w-3 h-3 text-slate-600 group-hover:text-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity ml-2 shrink-0"></i>
+                    </div>
+                  {% endif %}
+                </td>
+              {% endif %}
+            {% endfor %}
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="{{ columns|length|add:1 }}" class="py-12 text-center text-slate-500">
+              <div class="space-y-2">
+                <i data-lucide="search-x" class="w-8 h-8 mx-auto text-slate-600"></i>
+                <div class="text-sm font-semibold text-slate-400">No matching records found</div>
+                <p class="text-xs text-slate-600">Try adjusting your search query, column filter, or sorting criteria.</p>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination & Data Traversal Controls -->
+  {% if page_obj.paginator.num_pages > 1 %}
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 text-xs text-slate-400 border-t border-slate-800">
+      <div class="font-medium text-slate-300">
+        Page <span class="font-bold text-white">{{ page_obj.number }}</span> of <span class="font-bold text-white">{{ page_obj.paginator.num_pages }}</span>
+      </div>
+      
+      <div class="flex items-center gap-1.5">
+        <!-- First Page -->
+        {% if page_obj.number > 1 %}
+          <button hx-get="{% url 'dashboard:table_rows' table_meta.id %}?page=1"
+                  hx-include="#explorer-filter-form"
+                  hx-target="#table-rows-container"
+                  title="First Page"
+                  class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg transition border border-slate-700/80 font-mono">
+            « First
+          </button>
+        {% endif %}
+
+        <!-- Previous Page -->
+        {% if page_obj.has_previous %}
+          <button hx-get="{% url 'dashboard:table_rows' table_meta.id %}?page={{ page_obj.previous_page_number }}"
+                  hx-include="#explorer-filter-form"
+                  hx-target="#table-rows-container"
+                  class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg transition border border-slate-700/80 flex items-center gap-1 font-semibold">
+            <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i> Previous
+          </button>
+        {% endif %}
+
+        <!-- Current Page Badge -->
+        <span class="px-3 py-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-lg font-bold font-mono text-xs">
+          {{ page_obj.number }}
+        </span>
+        
+        <!-- Next Page -->
+        {% if page_obj.has_next %}
+          <button hx-get="{% url 'dashboard:table_rows' table_meta.id %}?page={{ page_obj.next_page_number }}"
+                  hx-include="#explorer-filter-form"
+                  hx-target="#table-rows-container"
+                  class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg transition border border-slate-700/80 flex items-center gap-1 font-semibold">
+            Next <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+          </button>
+        {% endif %}
+
+        <!-- Last Page -->
+        {% if page_obj.number < page_obj.paginator.num_pages %}
+          <button hx-get="{% url 'dashboard:table_rows' table_meta.id %}?page={{ page_obj.paginator.num_pages }}"
+                  hx-include="#explorer-filter-form"
+                  hx-target="#table-rows-container"
+                  title="Last Page"
+                  class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg transition border border-slate-700/80 font-mono">
+            Last »
+          </button>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>

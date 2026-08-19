@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block title %}Ingestion & Migration History | HealthConnect Studio{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-6">
+  <div class="flex items-center justify-between">
+    <div>
+      <h1 class="text-2xl font-bold text-white tracking-tight">Database Ingestion Logs</h1>
+      <p class="text-sm text-slate-400">Historical record of all ingested SQLite files and schema synchronizations.</p>
+    </div>
+    <a href="{% url 'ingestion:upload' %}" class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold rounded-xl text-xs transition">
+      + Ingest New File
+    </a>
+  </div>
+
+  <div class="glass-panel rounded-2xl overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs">
+        <thead class="bg-slate-800/80 border-b border-slate-700 text-slate-300 font-semibold">
+          <tr>
+            <th class="py-3 px-4 text-left">Filename</th>
+            <th class="py-3 px-4 text-left">Status</th>
+            <th class="py-3 px-4 text-left">Tables</th>
+            <th class="py-3 px-4 text-left">Rows Migrated</th>
+            <th class="py-3 px-4 text-left">Duration</th>
+            <th class="py-3 px-4 text-left">Import Date</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800 text-slate-400">
+          {% for b in batches %}
+            <tr class="hover:bg-slate-800/30">
+              <td class="py-3 px-4 font-medium text-white">{{ b.filename }}</td>
+              <td class="py-3 px-4">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase
+                  {% if b.status == 'COMPLETED' %}bg-emerald-500/10 text-emerald-400 border border-emerald-500/20
+                  {% elif b.status == 'FAILED' %}bg-rose-500/10 text-rose-400 border border-rose-500/20
+                  {% else %}bg-amber-500/10 text-amber-400 border border-amber-500/20{% endif %}">
+                  {{ b.status }}
+                </span>
+              </td>
+              <td class="py-3 px-4">{{ b.table_count }}</td>
+              <td class="py-3 px-4 font-mono text-emerald-400">{{ b.row_count }}</td>
+              <td class="py-3 px-4">{{ b.duration_seconds }}s</td>
+              <td class="py-3 px-4 text-slate-500">{{ b.created_at|date:"M d, Y H:i" }}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6" class="py-8 text-center text-slate-500">No database files ingested yet.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

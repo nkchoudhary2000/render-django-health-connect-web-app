@@ -1,0 +1,20 @@
+<!-- Neon Sync Badge Partial -->
+<div id="neon-badge-{{ meta.id }}" class="inline-flex items-center gap-1.5">
+  {% if meta.is_synced_to_neon %}
+    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+      <i data-lucide="cloud-check" class="w-3.5 h-3.5"></i>
+      <span>Synced ({{ meta.neon_row_count }} rows)</span>
+    </span>
+  {% else %}
+    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-400 border border-slate-700">
+      <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
+      <span>Local Only</span>
+    </span>
+    <button hx-post="{% url 'ingestion:sync_single_table' meta.id %}"
+            hx-target="#neon-badge-{{ meta.id }}"
+            hx-swap="outerHTML"
+            class="px-2 py-0.5 rounded bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 text-[11px] font-medium border border-teal-500/30 transition">
+      Sync ☁️
+    </button>
+  {% endif %}
+</div>

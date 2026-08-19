@@ -1,0 +1,10 @@
+{% load dashboard_tags %}
+
+<!-- Cell Display with Hover Pencil and Update Glow -->
+<div class="group relative cursor-pointer flex items-center justify-between p-1 rounded hover:bg-slate-800/80 transition {% if just_updated %}bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40{% endif %}"
+     hx-get="{% url 'dashboard:edit_cell_form' table_meta.id %}?row_id={{ row_id }}&column_name={{ column_name }}&value={{ value }}"
+     hx-target="this"
+     hx-swap="outerHTML">
+  <span class="truncate max-w-[220px] font-mono text-[11px]" title="{{ value|format_cell_display:column_name }}">{{ value|format_cell_display:column_name }}</span>
+  <i data-lucide="pencil" class="w-3 h-3 text-slate-600 group-hover:text-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity ml-1.5"></i>
+</div>

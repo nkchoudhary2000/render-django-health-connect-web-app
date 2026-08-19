@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+
+{% block title %}System Audit Logs | Custom Admin Console{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-8">
+  <div>
+    <h1 class="text-2xl font-bold text-white tracking-tight">System Audit & Telemetry Logs</h1>
+    <p class="text-sm text-slate-400">Consolidated audit log of database ingestions, schema migrations, and cloud backups.</p>
+  </div>
+
+  <!-- Ingestion Audit Logs -->
+  <div class="glass-panel p-6 rounded-2xl space-y-4">
+    <h3 class="text-base font-bold text-white flex items-center gap-2">
+      <i data-lucide="database-zap" class="w-4 h-4 text-emerald-400"></i> SQLite Ingestion & Migration Logs
+    </h3>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs text-left">
+        <thead class="bg-slate-800/80 text-slate-300 font-semibold border-b border-slate-700">
+          <tr>
+            <th class="py-3 px-4">User</th>
+            <th class="py-3 px-4">Filename</th>
+            <th class="py-3 px-4">Status</th>
+            <th class="py-3 px-4">Tables</th>
+            <th class="py-3 px-4">Rows</th>
+            <th class="py-3 px-4">Duration</th>
+            <th class="py-3 px-4">Timestamp</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800 text-slate-400">
+          {% for b in ingestion_batches %}
+            <tr class="hover:bg-slate-800/30">
+              <td class="py-3 px-4 text-white font-medium">{{ b.user.email }}</td>
+              <td class="py-3 px-4 font-mono text-[11px]">{{ b.filename }}</td>
+              <td class="py-3 px-4">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase
+                  {% if b.status == 'COMPLETED' %}bg-emerald-500/10 text-emerald-400 border border-emerald-500/20
+                  {% elif b.status == 'FAILED' %}bg-rose-500/10 text-rose-400 border border-rose-500/20
+                  {% else %}bg-amber-500/10 text-amber-400 border border-amber-500/20{% endif %}">
+                  {{ b.status }}
+                </span>
+              </td>
+              <td class="py-3 px-4">{{ b.table_count }}</td>
+              <td class="py-3 px-4 font-mono text-emerald-400">{{ b.row_count }}</td>
+              <td class="py-3 px-4">{{ b.duration_seconds }}s</td>
+              <td class="py-3 px-4 text-slate-500">{{ b.created_at|date:"M d, Y H:i" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7" class="py-6 text-center text-slate-500">No ingestion logs.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Backup Audit Logs -->
+  <div class="glass-panel p-6 rounded-2xl space-y-4">
+    <h3 class="text-base font-bold text-white flex items-center gap-2">
+      <i data-lucide="cloud" class="w-4 h-4 text-purple-400"></i> Cloud & Local Backup Audit Logs
+    </h3>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs text-left">
+        <thead class="bg-slate-800/80 text-slate-300 font-semibold border-b border-slate-700">
+          <tr>
+            <th class="py-3 px-4">User</th>
+            <th class="py-3 px-4">Type</th>
+            <th class="py-3 px-4">Filename</th>
+            <th class="py-3 px-4">Destination</th>
+            <th class="py-3 px-4">Status</th>
+            <th class="py-3 px-4">Timestamp</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800 text-slate-400">
+          {% for l in backup_logs %}
+            <tr class="hover:bg-slate-800/30">
+              <td class="py-3 px-4 text-white font-medium">{{ l.user.email }}</td>
+              <td class="py-3 px-4">{{ l.get_backup_type_display }}</td>
+              <td class="py-3 px-4 font-mono text-[11px]">{{ l.file_name }}</td>
+              <td class="py-3 px-4">
+                <span class="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300">{{ l.get_storage_destination_display }}</span>
+              </td>
+              <td class="py-3 px-4">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase
+                  {% if l.status == 'COMPLETED' %}bg-emerald-500/10 text-emerald-400 border border-emerald-500/20
+                  {% elif l.status == 'FAILED' %}bg-rose-500/10 text-rose-400 border border-rose-500/20
+                  {% else %}bg-amber-500/10 text-amber-400 border border-amber-500/20{% endif %}">
+                  {{ l.status }}
+                </span>
+              </td>
+              <td class="py-3 px-4 text-slate-500">{{ l.created_at|date:"M d, Y H:i" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="py-6 text-center text-slate-500">No backup logs.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
